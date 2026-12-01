@@ -14,6 +14,7 @@ import (
 
 const maxTriggerLockAttempts = 30
 
+// DescriptionPreviewDemoMetric is a constant value for demo trigger description preview.
 const DescriptionPreviewDemoMetric = "demo.metric;host=demo-host;application=demo-application;service=demo-service"
 
 // UpdateTrigger update trigger data and trigger metrics in last state.
