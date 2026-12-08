@@ -24,6 +24,7 @@ type NotifierMetrics struct {
 	EventsProcessingFailedCounter Counter
 	EventsByState                 MetersCollection
 	EventsByStateAttributed       AttributedMetricCollection
+	EventsQueueSize               Meter
 	// TODO: Remove after v2.17.0 release
 	// Depricated: use counter instead
 	SendingFailed                                        Meter
@@ -63,6 +64,11 @@ func ConfigureNotifierMetrics(registry Registry, attributedRegistry MetricRegist
 		return nil, err
 	}
 
+	eventsQueueGauge, err := attributedRegistry.NewGauge("events.queue.size")
+	if err != nil {
+		return nil, err
+	}
+
 	eventsProcessingFailed, err := attributedRegistry.NewCounter("events.failed_processing")
 	if err != nil {
 		return nil, err
@@ -98,6 +104,7 @@ func ConfigureNotifierMetrics(registry Registry, attributedRegistry MetricRegist
 		SubsMalformedCounter:                                 subsMalformed,
 		EventsReceived:                                       registry.NewMeter("events", "received"),
 		EventsReceivedCounter:                                eventsReceived,
+		EventsQueueSize:                                      NewCompositeMeter(registry.NewMeter("events", "queue", "size"), eventsQueueGauge),
 		EventsMalformed:                                      registry.NewMeter("events", "malformed"),
 		EventsMalformedCounter:                               eventsMalformed,
 		EventsProcessingFailed:                               registry.NewMeter("events", "failed"),

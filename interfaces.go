@@ -54,6 +54,7 @@ type Database interface {
 	GetNotificationEvents(triggerID string, page, size int64, from, to string) ([]*NotificationEvent, error)
 	PushNotificationEvent(event *NotificationEvent, ui bool) error
 	GetNotificationEventCount(triggerID string, from, to string) int64
+	GetPendingEventCount() (int64, error)
 	FetchNotificationEvent() (NotificationEvent, error)
 	RemoveAllNotificationEvents() error
 

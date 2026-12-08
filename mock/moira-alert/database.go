@@ -716,6 +716,21 @@ func (mr *MockDatabaseMockRecorder) GetPatterns() *gomock.Call {
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPatterns", reflect.TypeOf((*MockDatabase)(nil).GetPatterns))
 }
 
+// GetPendingEventCount mocks base method.
+func (m *MockDatabase) GetPendingEventCount() (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetPendingEventCount")
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetPendingEventCount indicates an expected call of GetPendingEventCount.
+func (mr *MockDatabaseMockRecorder) GetPendingEventCount() *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetPendingEventCount", reflect.TypeOf((*MockDatabase)(nil).GetPendingEventCount))
+}
+
 // GetPrometheusChecksUpdatesCount mocks base method.
 func (m *MockDatabase) GetPrometheusChecksUpdatesCount() (int64, error) {
 	m.ctrl.T.Helper()
