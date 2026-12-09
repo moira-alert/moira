@@ -19,6 +19,10 @@ func initAliveMeter(mockCtrl *gomock.Controller) (*mock_metrics.MockRegistry, *m
 	mockAttributedRegistry := mock_metrics.NewMockMetricRegistry(mockCtrl)
 	mockAliveMeter := mock_metrics.NewMockMeter(mockCtrl)
 
+	mockQueueMeter := mock_metrics.NewMockMeter(mockCtrl)
+	mockRegistry.EXPECT().NewMeter("events", "queue", "size").Return(mockQueueMeter)
+	mockAttributedRegistry.EXPECT().NewGauge("events.queue.size").Return(mockQueueMeter, nil)
+
 	mockRegistry.EXPECT().NewMeter(gomock.Any()).Times(5)
 	mockRegistry.EXPECT().NewHistogram(gomock.Any()).Times(3)
 	mockRegistry.EXPECT().NewMeter("", "alive").Return(mockAliveMeter)
