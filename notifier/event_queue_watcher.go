@@ -8,7 +8,7 @@ import (
 	"github.com/moira-alert/moira/metrics"
 )
 
-// EventQueueWatcher is responsible for checking notifier state and marking notifier.alive metrics.
+// EventQueueWatcher is responsible for checking notifier state and marking notifier event queue metrics.
 type EventQueueWatcher struct {
 	logger   moira.Logger
 	database moira.Database
