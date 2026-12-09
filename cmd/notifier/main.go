@@ -185,6 +185,7 @@ func main() {
 	ctx, cancel := context.WithCancel(context.Background())
 
 	aliveWatcher.Start(ctx)
+
 	eventQueueWatcher := notifier.NewEventQueueWatcher(logger, database, notifierMetrics.EventsQueueSize)
 	eventQueueWatcher.Start(ctx)
 
