@@ -27,12 +27,6 @@ type FetchEventsWorker struct {
 // Start is a cycle that fetches events from database.
 func (worker *FetchEventsWorker) Start() {
 	worker.tomb.Go(func() error {
-		select {
-		case <-time.After(8 * time.Minute):
-		case <-worker.tomb.Dying():
-			return nil
-		}
-
 		for {
 			select {
 			case <-worker.tomb.Dying():
