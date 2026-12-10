@@ -80,6 +80,11 @@ func (connector *DbConnector) GetNotificationEventCount(triggerID string, from, 
 	return count
 }
 
+// GetPendingEventCount returns the number of trigger events waiting for the notifier.
+func (connector *DbConnector) GetPendingEventCount() (int64, error) {
+	return connector.Client().LLen(connector.Context(), notificationEventsList).Result()
+}
+
 // FetchNotificationEvent waiting for event in events list.
 func (connector *DbConnector) FetchNotificationEvent() (moira.NotificationEvent, error) {
 	var event moira.NotificationEvent

@@ -186,6 +186,9 @@ func main() {
 
 	aliveWatcher.Start(ctx)
 
+	eventQueueWatcher := notifier.NewEventQueueWatcher(logger, database, notifierMetrics.EventsQueueSize)
+	eventQueueWatcher.Start(ctx)
+
 	defer cancel()
 
 	logger.Info().
