@@ -16,6 +16,7 @@ type TriggerIndex interface {
 	Write(checks []*moira.TriggerCheck) error
 	Delete(triggerIDs []string) error
 	GetCount() (int64, error)
+	Close() error
 }
 
 // Index represents Index for Bleve.Index type.
@@ -86,5 +87,9 @@ func (index *Index) Stop() error {
 	index.logger.Info().Msg("Stop search index")
 	index.tomb.Kill(nil)
 
-	return index.tomb.Wait()
+	if err := index.tomb.Wait(); err != nil {
+		return err
+	}
+
+	return index.triggerIndex.Close()
 }

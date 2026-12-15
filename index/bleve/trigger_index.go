@@ -13,7 +13,10 @@ type TriggerIndex struct {
 
 // CreateTriggerIndex returns TriggerIndex by provided mapping.
 func CreateTriggerIndex(mapping mapping.IndexMapping) (*TriggerIndex, error) {
-	bleveIdx, err := bleve.NewUsing("", mapping, scorch.Name, scorch.Name, map[string]interface{}{})
+	bleveIdx, err := bleve.NewUsing("", mapping, scorch.Name, scorch.Name, map[string]interface{}{
+		"syncFreq":                  0,
+		"segmentMergeThresholdFreq": 100,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -23,6 +26,11 @@ func CreateTriggerIndex(mapping mapping.IndexMapping) (*TriggerIndex, error) {
 	}
 
 	return newIndex, nil
+}
+
+// Close closes the underlying bleve index.
+func (index *TriggerIndex) Close() error {
+	return index.index.Close()
 }
 
 // GetCount returns number of documents in TriggerIndex.
