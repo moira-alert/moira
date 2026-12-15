@@ -24,10 +24,6 @@ var (
 
 var exprCache = cache.New(10*time.Minute, 30*time.Minute)
 
-func resetExprCache() {
-	exprCache.Flush()
-}
-
 // ErrInvalidExpression represents bad expression or its state error.
 type ErrInvalidExpression struct {
 	internalError error

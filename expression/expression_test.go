@@ -183,7 +183,7 @@ func runGetExpressionValuesTest(t *testing.T, tests []getExpressionValuesTest) {
 
 func TestExprCache(t *testing.T) {
 	t.Run("Expiration", func(t *testing.T) {
-		resetExprCache()
+		exprCache.Flush()
 
 		expression := "t1 > 10 && t2 > 3 ? ERROR : OK"
 
@@ -213,7 +213,7 @@ func TestExprCache(t *testing.T) {
 	})
 
 	t.Run("Flush", func(t *testing.T) {
-		resetExprCache()
+		exprCache.Flush()
 
 		expression := "t1 > 10 && t2 > 3 ? ERROR : OK"
 
@@ -233,7 +233,7 @@ func TestExprCache(t *testing.T) {
 	})
 
 	t.Run("MultipleExpressions", func(t *testing.T) {
-		resetExprCache()
+		exprCache.Flush()
 
 		expressions := []string{
 			"t1 > 10 ? ERROR : OK",
@@ -256,6 +256,6 @@ func TestExprCache(t *testing.T) {
 		_, ok := exprCache.Get(extraExpression)
 		require.False(t, ok, "expected extra expression to not be in cache")
 
-		resetExprCache()
+		exprCache.Flush()
 	})
 }
