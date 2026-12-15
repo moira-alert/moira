@@ -3,6 +3,7 @@ package expression
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/antonmedv/expr"
 	"github.com/patrickmn/go-cache"
@@ -21,7 +22,11 @@ var (
 	exprErrFalling, _       = govaluate.NewEvaluableExpression("t1 <= ERROR_VALUE ? ERROR : OK")
 )
 
-var exprCache = cache.New(cache.NoExpiration, cache.NoExpiration)
+var exprCache = cache.New(10*time.Minute, 30*time.Minute)
+
+func resetExprCache() {
+	exprCache.Flush()
+}
 
 // ErrInvalidExpression represents bad expression or its state error.
 type ErrInvalidExpression struct {
@@ -221,7 +226,7 @@ func getUserExpression(triggerExpression string) (*govaluate.EvaluableExpression
 		return nil, err
 	}
 
-	exprCache.Add(triggerExpression, expr, cache.NoExpiration) //nolint
+	exprCache.Add(triggerExpression, expr, cache.DefaultExpiration) //nolint
 
 	return expr, nil
 }
