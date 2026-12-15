@@ -90,7 +90,7 @@ func (connector *DbConnector) GetMetricRetention(metric string) (int64, error) {
 		return retention, err
 	}
 
-	connector.retentionCache.Set(metric, retention, 0)
+	connector.retentionCache.Set(metric, retention, cache.DefaultExpiration)
 
 	return retention, nil
 }

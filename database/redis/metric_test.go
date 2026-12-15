@@ -11,8 +11,7 @@ import (
 	logging "github.com/moira-alert/moira/logging/zerolog_adapter"
 	mock_clock "github.com/moira-alert/moira/mock/clock"
 	"github.com/patrickmn/go-cache"
-	. "github.com/smartystreets/goconvey/convey"
-	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 	"gopkg.in/tomb.v2"
 )
@@ -30,80 +29,80 @@ func TestMetricsStoring(t *testing.T) {
 	metric2 := "my.test.super.metric2"
 	pattern := "my.test.*.metric*" //nolint
 
-	Convey("GetPatterns works only if you add new trigger with this pattern", t, func() {
+	t.Run("GetPatterns works only if you add new trigger with this pattern", func(t *testing.T) {
 		trigger := moira.Trigger{
 			ID:       "id",
 			Patterns: []string{pattern},
 		}
 		actual, err := dataBase.GetPatterns()
-		So(err, ShouldBeNil)
-		So(actual, ShouldBeEmpty)
+		require.NoError(t, err)
+		require.Empty(t, actual)
 
 		// But you still can add new metrics by this pattern
 		err = dataBase.AddPatternMetric(pattern, metric1)
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		actualMetric, err := dataBase.GetPatternMetrics(pattern)
-		So(err, ShouldBeNil)
-		So(actualMetric, ShouldHaveLength, 1)
+		require.NoError(t, err)
+		require.Len(t, actualMetric, 1)
 
 		err = dataBase.AddPatternMetric(pattern, metric2)
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		actualMetric, err = dataBase.GetPatternMetrics(pattern)
-		So(err, ShouldBeNil)
-		So(actualMetric, ShouldHaveLength, 2)
+		require.NoError(t, err)
+		require.Len(t, actualMetric, 2)
 
 		// And nothing to remove
 		err = dataBase.RemovePattern(pattern)
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		actual, err = dataBase.GetPatterns()
-		So(err, ShouldBeNil)
-		So(actual, ShouldBeEmpty)
+		require.NoError(t, err)
+		require.Empty(t, actual)
 
 		// Now save trigger with this pattern
 		dataBase.SaveTrigger(trigger.ID, &trigger) //nolint
 
 		actual, err = dataBase.GetPatterns()
-		So(err, ShouldBeNil)
-		So(actual, ShouldResemble, trigger.Patterns)
+		require.NoError(t, err)
+		require.Equal(t, trigger.Patterns, actual)
 
 		// And you still can get metrics by this pattern
 		actualMetric, err = dataBase.GetPatternMetrics(pattern)
-		So(err, ShouldBeNil)
-		So(actualMetric, ShouldHaveLength, 2)
+		require.NoError(t, err)
+		require.Len(t, actualMetric, 2)
 
-		Convey("You can remove pattern and metric separately", func() {
+		t.Run("You can remove pattern and metric separately", func(t *testing.T) {
 			err = dataBase.RemovePattern(pattern)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			// But you still can get metrics by this pattern
 			actualMetric, err = dataBase.GetPatternMetrics(pattern)
-			So(err, ShouldBeNil)
-			So(actualMetric, ShouldHaveLength, 2)
+			require.NoError(t, err)
+			require.Len(t, actualMetric, 2)
 
 			err = dataBase.RemovePatternsMetrics([]string{pattern})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 		})
 
-		Convey("You can remove pattern with metrics in one request", func() {
+		t.Run("You can remove pattern with metrics in one request", func(t *testing.T) {
 			err = dataBase.RemovePatternWithMetrics(pattern)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 		})
 
 		// Now it have not patterns and metrics for this
 		actual, err = dataBase.GetPatterns()
-		So(err, ShouldBeNil)
-		So(actual, ShouldBeEmpty)
+		require.NoError(t, err)
+		require.Empty(t, actual)
 
 		// And you still can get metrics by this pattern
 		actualMetric, err = dataBase.GetPatternMetrics(pattern)
-		So(err, ShouldBeNil)
-		So(actualMetric, ShouldBeEmpty)
+		require.NoError(t, err)
+		require.Empty(t, actualMetric)
 	})
 
-	Convey("Metrics values and retentions manipulation", t, func() {
+	t.Run("Metrics values and retentions manipulation", func(t *testing.T) {
 		val1 := &moira.MatchedMetric{
 			Patterns:           []string{pattern},
 			Metric:             metric1,
@@ -130,67 +129,67 @@ func TestMetricsStoring(t *testing.T) {
 		}
 
 		actualRet, err := dataBase.GetMetricRetention(metric1)
-		So(err, ShouldBeNil)
-		So(actualRet, ShouldEqual, 60)
+		require.NoError(t, err)
+		require.Equal(t, int64(60), actualRet)
 
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{val1})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		actualRet, err = dataBase.GetMetricRetention(metric1)
-		So(err, ShouldBeNil)
-		So(actualRet, ShouldEqual, 10)
+		require.NoError(t, err)
+		require.Equal(t, int64(10), actualRet)
 
 		actualValues, err := dataBase.GetMetricsValues([]string{metric1}, 0, 9)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{metric1: {}})
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{metric1: {}}, actualValues)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 0, 10)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{metric1: {&moira.MetricValue{Timestamp: 15, RetentionTimestamp: 10, Value: 1}}})
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{metric1: {{Timestamp: 15, RetentionTimestamp: 10, Value: 1}}}, actualValues)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 10, 99)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{metric1: {&moira.MetricValue{Timestamp: 15, RetentionTimestamp: 10, Value: 1}}})
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{metric1: {{Timestamp: 15, RetentionTimestamp: 10, Value: 1}}}, actualValues)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 11, 99)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{metric1: {}})
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{metric1: {}}, actualValues)
 
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{val2})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 0, 9)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{metric1: {}})
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{metric1: {}}, actualValues)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 0, 10)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{metric1: {&moira.MetricValue{Timestamp: 15, RetentionTimestamp: 10, Value: 1}}})
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{metric1: {{Timestamp: 15, RetentionTimestamp: 10, Value: 1}}}, actualValues)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 0, 19)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{metric1: {&moira.MetricValue{Timestamp: 15, RetentionTimestamp: 10, Value: 1}}})
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{metric1: {{Timestamp: 15, RetentionTimestamp: 10, Value: 1}}}, actualValues)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 10, 99)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{metric1: {&moira.MetricValue{Timestamp: 15, RetentionTimestamp: 10, Value: 1}, &moira.MetricValue{Timestamp: 22, RetentionTimestamp: 20, Value: 2}}})
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{metric1: {{Timestamp: 15, RetentionTimestamp: 10, Value: 1}, {Timestamp: 22, RetentionTimestamp: 20, Value: 2}}}, actualValues)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 11, 99)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{metric1: {&moira.MetricValue{Timestamp: 22, RetentionTimestamp: 20, Value: 2}}})
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{metric1: {{Timestamp: 22, RetentionTimestamp: 20, Value: 2}}}, actualValues)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 21, 99)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{metric1: {}})
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{metric1: {}}, actualValues)
 
 		// Save metric with changed retention
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{val3})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		// But retention still old, because cache
 		actualRet, err = dataBase.GetMetricRetention(metric1)
-		So(err, ShouldBeNil)
-		So(actualRet, ShouldEqual, 10)
+		require.NoError(t, err)
+		require.Equal(t, int64(10), actualRet)
 	})
 }
 
@@ -201,7 +200,7 @@ func TestRemoveMetricRetention(t *testing.T) {
 
 	defer dataBase.Flush()
 
-	Convey("Given metric", t, func() {
+	t.Run("Given metric", func(t *testing.T) {
 		const metric = "my.test.super.metric"
 
 		tsOlder := time.Now().UTC().Add(-80 * time.Second).Unix()
@@ -214,28 +213,28 @@ func TestRemoveMetricRetention(t *testing.T) {
 		}
 
 		err := dataBase.SaveMetrics([]*moira.MatchedMetric{metric1Value})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		actualValues, err := dataBase.GetMetricsValues([]string{metric}, 0, tsNow)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{
 			metric: {
 				&moira.MetricValue{
 					RetentionTimestamp: tsOlder,
 					Timestamp:          tsOlder,
 				},
 			},
-		})
+		}, actualValues)
 
-		Convey("When remove metric retention", func() {
+		t.Run("When remove metric retention", func(t *testing.T) {
 			client := *dataBase.client
 
 			err = dataBase.RemoveMetricRetention(metric)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
-			Convey("metric retention key shouldn't be in database", func() {
+			t.Run("metric retention key shouldn't be in database", func(t *testing.T) {
 				isMetricRetentionExists := client.Exists(dataBase.context, metricRetentionKey(metric)).Val() == 1
-				So(isMetricRetentionExists, ShouldBeFalse)
+				require.False(t, isMetricRetentionExists)
 			})
 		})
 	})
@@ -249,7 +248,7 @@ func TestRemoveMetricValues(t *testing.T) {
 
 	defer dataBase.Flush()
 
-	Convey("Test that old metrics will be deleted", t, func() {
+	t.Run("Test that old metrics will be deleted", func(t *testing.T) {
 		metric1 := "my.test.super.metric"
 		pattern := "my.test.*.metric*"
 		met1 := &moira.MatchedMetric{
@@ -288,131 +287,131 @@ func TestRemoveMetricValues(t *testing.T) {
 		from := fromInf
 
 		err := dataBase.SaveMetrics([]*moira.MatchedMetric{met1})
-		So(err, ShouldBeNil) // Save metric with changed retention
+		require.NoError(t, err) // Save metric with changed retention
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{met2})
-		So(err, ShouldBeNil) // Save metric with changed retention
+		require.NoError(t, err) // Save metric with changed retention
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{met3})
-		So(err, ShouldBeNil) // Save metric with changed retention
+		require.NoError(t, err) // Save metric with changed retention
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{met4})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		actualValues, err := dataBase.GetMetricsValues([]string{metric1}, 1, 99)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{
 			metric1: {
 				&moira.MetricValue{Timestamp: 15, RetentionTimestamp: 10, Value: 1},
 				&moira.MetricValue{Timestamp: 24, RetentionTimestamp: 20, Value: 2},
 				&moira.MetricValue{Timestamp: 34, RetentionTimestamp: 30, Value: 3},
 				&moira.MetricValue{Timestamp: 46, RetentionTimestamp: 40, Value: 4},
 			},
-		})
+		}, actualValues)
 
 		var toTs int64 = 11
 
 		to := strconv.FormatInt(toTs, 10)
 		deletedCount, err := dataBase.RemoveMetricValues(metric1, from, to)
-		So(err, ShouldBeNil)
-		So(deletedCount, ShouldResemble, int64(1))
+		require.NoError(t, err)
+		require.Equal(t, int64(1), deletedCount)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 1, 99)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{
 			metric1: {
 				&moira.MetricValue{Timestamp: 24, RetentionTimestamp: 20, Value: 2},
 				&moira.MetricValue{Timestamp: 34, RetentionTimestamp: 30, Value: 3},
 				&moira.MetricValue{Timestamp: 46, RetentionTimestamp: 40, Value: 4},
 			},
-		})
+		}, actualValues)
 
 		toTs = 22
 		to = strconv.FormatInt(toTs, 10)
 		deletedCount, err = dataBase.RemoveMetricValues(metric1, from, to)
-		So(err, ShouldBeNil)
-		So(deletedCount, ShouldResemble, int64(0))
+		require.NoError(t, err)
+		require.Equal(t, int64(0), deletedCount)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 1, 99)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{
 			metric1: {
 				&moira.MetricValue{Timestamp: 24, RetentionTimestamp: 20, Value: 2},
 				&moira.MetricValue{Timestamp: 34, RetentionTimestamp: 30, Value: 3},
 				&moira.MetricValue{Timestamp: 46, RetentionTimestamp: 40, Value: 4},
 			},
-		})
+		}, actualValues)
 
 		err = dataBase.RemoveMetricsValues([]string{metric1}, 22)
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 1, 99)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{
 			metric1: {
 				&moira.MetricValue{Timestamp: 24, RetentionTimestamp: 20, Value: 2},
 				&moira.MetricValue{Timestamp: 34, RetentionTimestamp: 30, Value: 3},
 				&moira.MetricValue{Timestamp: 46, RetentionTimestamp: 40, Value: 4},
 			},
-		})
+		}, actualValues)
 
 		dataBase.metricsCache.Flush()
 
 		err = dataBase.RemoveMetricsValues([]string{metric1}, 22)
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 1, 99)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{
 			metric1: {
 				&moira.MetricValue{Timestamp: 34, RetentionTimestamp: 30, Value: 3},
 				&moira.MetricValue{Timestamp: 46, RetentionTimestamp: 40, Value: 4},
 			},
-		})
+		}, actualValues)
 
 		dataBase.metricsCache.Flush()
 
 		toTs = 30
 		to = strconv.FormatInt(toTs, 10)
 		deletedCount, err = dataBase.RemoveMetricValues(metric1, from, to)
-		So(err, ShouldBeNil)
-		So(deletedCount, ShouldResemble, int64(1))
+		require.NoError(t, err)
+		require.Equal(t, int64(1), deletedCount)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 1, 99)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{
 			metric1: {
 				&moira.MetricValue{Timestamp: 46, RetentionTimestamp: 40, Value: 4},
 			},
-		})
+		}, actualValues)
 
 		dataBase.metricsCache.Flush()
 
 		toTs = 39
 		to = strconv.FormatInt(toTs, 10)
 		deletedCount, err = dataBase.RemoveMetricValues(metric1, from, to)
-		So(err, ShouldBeNil)
-		So(deletedCount, ShouldResemble, int64(0))
+		require.NoError(t, err)
+		require.Equal(t, int64(0), deletedCount)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 1, 99)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{
 			metric1: {
 				&moira.MetricValue{Timestamp: 46, RetentionTimestamp: 40, Value: 4},
 			},
-		})
+		}, actualValues)
 
 		dataBase.metricsCache.Flush()
 
 		toTs = 49
 		to = strconv.FormatInt(toTs, 10)
 		deletedCount, err = dataBase.RemoveMetricValues(metric1, from, to)
-		So(err, ShouldBeNil)
-		So(deletedCount, ShouldResemble, int64(1))
+		require.NoError(t, err)
+		require.Equal(t, int64(1), deletedCount)
 
 		actualValues, err = dataBase.GetMetricsValues([]string{metric1}, 1, 99)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{metric1: {}})
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{metric1: {}}, actualValues)
 	})
 
-	Convey("Test remove metric values", t, func() {
+	t.Run("Test remove metric values", func(t *testing.T) {
 		metric := "metric1"
 
 		metric1 := &moira.MatchedMetric{
@@ -455,7 +454,7 @@ func TestRemoveMetricValues(t *testing.T) {
 			Value:              5,
 		}
 
-		Convey("Deleting metrics over the entire interval (from -inf to +inf)", func() {
+		t.Run("Deleting metrics over the entire interval (from -inf to +inf)", func(t *testing.T) {
 			defer func() {
 				dataBase.metricsCache.Flush()
 			}()
@@ -464,21 +463,21 @@ func TestRemoveMetricValues(t *testing.T) {
 			to := toInf
 
 			err := dataBase.SaveMetrics([]*moira.MatchedMetric{metric1})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric2})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric3})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric4})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric5})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			dataBase.metricsCache.Flush()
 
 			actualValues, err := dataBase.GetMetricsValues([]string{metric}, 1, 99)
-			So(err, ShouldBeNil)
-			So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+			require.NoError(t, err)
+			require.Equal(t, map[string][]*moira.MetricValue{
 				metric: {
 					&moira.MetricValue{Timestamp: 10, RetentionTimestamp: 10, Value: 1},
 					&moira.MetricValue{Timestamp: 20, RetentionTimestamp: 20, Value: 2},
@@ -486,49 +485,49 @@ func TestRemoveMetricValues(t *testing.T) {
 					&moira.MetricValue{Timestamp: 40, RetentionTimestamp: 40, Value: 4},
 					&moira.MetricValue{Timestamp: 50, RetentionTimestamp: 50, Value: 5},
 				},
-			})
+			}, actualValues)
 
 			deletedMetrics, err := dataBase.RemoveMetricValues(metric, from, to)
-			So(err, ShouldBeNil)
-			So(deletedMetrics, ShouldEqual, 5)
+			require.NoError(t, err)
+			require.Equal(t, int64(5), deletedMetrics)
 
 			actualValues, err = dataBase.GetMetricsValues([]string{metric}, 1, 99)
-			So(err, ShouldBeNil)
-			So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{metric: {}})
+			require.NoError(t, err)
+			require.Equal(t, map[string][]*moira.MetricValue{metric: {}}, actualValues)
 		})
 
-		Convey("Deletion of metrics on the interval up to the first metric (from -inf to 5)", func() {
+		t.Run("Deletion of metrics on the interval up to the first metric (from -inf to 5)", func(t *testing.T) {
 			defer func() {
 				dataBase.metricsCache.Flush()
 
 				deletedMetrics, err := dataBase.RemoveMetricValues(metric, fromInf, toInf)
-				So(err, ShouldBeNil)
-				So(deletedMetrics, ShouldEqual, 5)
+				require.NoError(t, err)
+				require.Equal(t, int64(5), deletedMetrics)
 			}()
 
 			from := fromInf
 			to := "5"
 
 			err := dataBase.SaveMetrics([]*moira.MatchedMetric{metric1})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric2})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric3})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric4})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric5})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			dataBase.metricsCache.Flush()
 
 			deletedMetrics, err := dataBase.RemoveMetricValues(metric, from, to)
-			So(err, ShouldBeNil)
-			So(deletedMetrics, ShouldEqual, 0)
+			require.NoError(t, err)
+			require.Equal(t, int64(0), deletedMetrics)
 
 			actualValues, err := dataBase.GetMetricsValues([]string{metric}, 1, 99)
-			So(err, ShouldBeNil)
-			So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+			require.NoError(t, err)
+			require.Equal(t, map[string][]*moira.MetricValue{
 				metric: {
 					&moira.MetricValue{Timestamp: 10, RetentionTimestamp: 10, Value: 1},
 					&moira.MetricValue{Timestamp: 20, RetentionTimestamp: 20, Value: 2},
@@ -536,41 +535,41 @@ func TestRemoveMetricValues(t *testing.T) {
 					&moira.MetricValue{Timestamp: 40, RetentionTimestamp: 40, Value: 4},
 					&moira.MetricValue{Timestamp: 50, RetentionTimestamp: 50, Value: 5},
 				},
-			})
+			}, actualValues)
 		})
 
-		Convey("Deleting metrics on the interval after the last metric (from 60 to +inf)", func() {
+		t.Run("Deleting metrics on the interval after the last metric (from 60 to +inf)", func(t *testing.T) {
 			defer func() {
 				dataBase.metricsCache.Flush()
 
 				deletedMetrics, err := dataBase.RemoveMetricValues(metric, fromInf, toInf)
-				So(err, ShouldBeNil)
-				So(deletedMetrics, ShouldEqual, 5)
+				require.NoError(t, err)
+				require.Equal(t, int64(5), deletedMetrics)
 			}()
 
 			from := "60"
 			to := toInf
 
 			err := dataBase.SaveMetrics([]*moira.MatchedMetric{metric1})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric2})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric3})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric4})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric5})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			dataBase.metricsCache.Flush()
 
 			deletedMetrics, err := dataBase.RemoveMetricValues(metric, from, to)
-			So(err, ShouldBeNil)
-			So(deletedMetrics, ShouldEqual, 0)
+			require.NoError(t, err)
+			require.Equal(t, int64(0), deletedMetrics)
 
 			actualValues, err := dataBase.GetMetricsValues([]string{metric}, 1, 99)
-			So(err, ShouldBeNil)
-			So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+			require.NoError(t, err)
+			require.Equal(t, map[string][]*moira.MetricValue{
 				metric: {
 					&moira.MetricValue{Timestamp: 10, RetentionTimestamp: 10, Value: 1},
 					&moira.MetricValue{Timestamp: 20, RetentionTimestamp: 20, Value: 2},
@@ -578,46 +577,46 @@ func TestRemoveMetricValues(t *testing.T) {
 					&moira.MetricValue{Timestamp: 40, RetentionTimestamp: 40, Value: 4},
 					&moira.MetricValue{Timestamp: 50, RetentionTimestamp: 50, Value: 5},
 				},
-			})
+			}, actualValues)
 		})
 
-		Convey("Deleting metrics inside the metric interval (from 20 to 40)", func() {
+		t.Run("Deleting metrics inside the metric interval (from 20 to 40)", func(t *testing.T) {
 			defer func() {
 				dataBase.metricsCache.Flush()
 
 				deletedMetrics, err := dataBase.RemoveMetricValues(metric, fromInf, toInf)
-				So(err, ShouldBeNil)
-				So(deletedMetrics, ShouldEqual, 2)
+				require.NoError(t, err)
+				require.Equal(t, int64(2), deletedMetrics)
 			}()
 
 			from := "20"
 			to := "40"
 
 			err := dataBase.SaveMetrics([]*moira.MatchedMetric{metric1})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric2})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric3})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric4})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric5})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			dataBase.metricsCache.Flush()
 
 			deletedMetrics, err := dataBase.RemoveMetricValues(metric, from, to)
-			So(err, ShouldBeNil)
-			So(deletedMetrics, ShouldEqual, 3)
+			require.NoError(t, err)
+			require.Equal(t, int64(3), deletedMetrics)
 
 			actualValues, err := dataBase.GetMetricsValues([]string{metric}, 1, 99)
-			So(err, ShouldBeNil)
-			So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+			require.NoError(t, err)
+			require.Equal(t, map[string][]*moira.MetricValue{
 				metric: {
 					&moira.MetricValue{Timestamp: 10, RetentionTimestamp: 10, Value: 1},
 					&moira.MetricValue{Timestamp: 50, RetentionTimestamp: 50, Value: 5},
 				},
-			})
+			}, actualValues)
 		})
 	})
 }
@@ -633,13 +632,13 @@ func TestMetricSubscription(t *testing.T) {
 	metric2 := "my.test.super.metric2"
 	pattern := "my.test.*.metric*"
 
-	Convey("Subscription manipulation", t, func() {
+	t.Run("Subscription manipulation", func(t *testing.T) {
 		var tomb1 tomb.Tomb
 
 		ch, err := dataBase.SubscribeMetricEvents(&tomb1,
 			&moira.SubscribeMetricEventsParams{BatchSize: 100, Delay: time.Duration(0)})
-		So(err, ShouldBeNil)
-		So(ch, ShouldNotBeNil)
+		require.NoError(t, err)
+		require.NotNil(t, ch)
 
 		met1 := &moira.MatchedMetric{
 			Patterns:           []string{pattern},
@@ -672,33 +671,29 @@ func TestMetricSubscription(t *testing.T) {
 				}
 
 				if metricEvent.Metric == metric1 {
-					Convey("Test", t, func() {
-						numberOfChecks++
+					numberOfChecks++
 
-						So(metricEvent, ShouldResemble, &moira.MetricEvent{Pattern: pattern, Metric: metric1})
-					})
+					require.Equal(t, &moira.MetricEvent{Pattern: pattern, Metric: metric1}, metricEvent)
 				}
 
 				if metricEvent.Metric == metric2 {
-					Convey("Test", t, func() {
-						numberOfChecks++
+					numberOfChecks++
 
-						So(metricEvent, ShouldResemble, &moira.MetricEvent{Pattern: pattern, Metric: metric2})
-					})
+					require.Equal(t, &moira.MetricEvent{Pattern: pattern, Metric: metric2}, metricEvent)
 				}
 			}
 		})
 
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{met1})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{met2})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 		time.Sleep(time.Second * 6)
 		tomb1.Kill(nil)
 		err = tomb1.Wait()
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
-		So(numberOfChecks, ShouldEqual, 3)
+		require.Equal(t, int(3), numberOfChecks)
 	})
 }
 
@@ -709,39 +704,39 @@ func TestMetricsStoringErrorConnection(t *testing.T) {
 
 	defer dataBase.Flush()
 
-	Convey("Should throw error when no connection", t, func() {
+	t.Run("Should throw error when no connection", func(t *testing.T) {
 		actual, err := dataBase.GetPatterns()
-		So(actual, ShouldBeEmpty)
-		So(err, ShouldNotBeNil)
+		require.Empty(t, actual)
+		require.Error(t, err)
 
 		actual1, err := dataBase.GetMetricsValues([]string{"123"}, 0, 1)
-		So(actual1, ShouldBeEmpty)
-		So(err, ShouldNotBeNil)
+		require.Empty(t, actual1)
+		require.Error(t, err)
 
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{
 			{Value: 1, RetentionTimestamp: 1, Timestamp: 1, Retention: 60, Patterns: []string{"12"}, Metric: "123"},
 		})
-		So(err, ShouldNotBeNil)
+		require.Error(t, err)
 
 		actual2, err := dataBase.GetMetricRetention("123")
-		So(actual2, ShouldEqual, 0)
-		So(err, ShouldNotBeNil)
+		require.Equal(t, int64(0), actual2)
+		require.Error(t, err)
 
 		err = dataBase.AddPatternMetric("123", "123234")
-		So(err, ShouldNotBeNil)
+		require.Error(t, err)
 
 		actual, err = dataBase.GetPatternMetrics("123")
-		So(actual, ShouldBeEmpty)
-		So(err, ShouldNotBeNil)
+		require.Empty(t, actual)
+		require.Error(t, err)
 
 		err = dataBase.RemovePattern("123")
-		So(err, ShouldNotBeNil)
+		require.Error(t, err)
 
 		err = dataBase.RemovePatternsMetrics([]string{"123"})
-		So(err, ShouldNotBeNil)
+		require.Error(t, err)
 
 		err = dataBase.RemovePatternWithMetrics("123")
-		So(err, ShouldNotBeNil)
+		require.Error(t, err)
 
 		from := fromInf
 
@@ -749,15 +744,15 @@ func TestMetricsStoringErrorConnection(t *testing.T) {
 
 		to := strconv.FormatInt(toTs, 10)
 		deletedCount, err := dataBase.RemoveMetricValues("123", from, to)
-		So(err, ShouldNotBeNil)
-		So(deletedCount, ShouldResemble, int64(0))
+		require.Error(t, err)
+		require.Equal(t, int64(0), deletedCount)
 
 		var tomb1 tomb.Tomb
 
 		ch, err := dataBase.SubscribeMetricEvents(&tomb1,
 			&moira.SubscribeMetricEventsParams{BatchSize: 100, Delay: time.Duration(0)})
-		So(err, ShouldNotBeNil)
-		So(ch, ShouldBeNil)
+		require.Error(t, err)
+		require.Empty(t, ch)
 	})
 }
 
@@ -768,7 +763,7 @@ func TestCleanupOutdatedMetrics(t *testing.T) {
 
 	defer dataBase.Flush()
 
-	Convey("Given 2 metrics with 2 values older then 1 minute and 2 values younger then 1 minute", t, func() {
+	t.Run("Given 2 metrics with 2 values older then 1 minute and 2 values younger then 1 minute", func(t *testing.T) {
 		const (
 			metric1 = "my.test.super.metric"
 			metric2 = "my.test.super.metric2"
@@ -847,26 +842,26 @@ func TestCleanupOutdatedMetrics(t *testing.T) {
 		}
 
 		err := dataBase.SaveMetrics([]*moira.MatchedMetric{metric1Value1})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric1Value2})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric1Value3})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric1Value4})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric2Value1})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric2Value2})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric2Value3})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric2Value4})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		actualValues, err := dataBase.GetMetricsValues([]string{metric1, metric2}, 0, tsNow)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{
 			metric1: {
 				&moira.MetricValue{Timestamp: tsOlder1 + 5, RetentionTimestamp: tsOlder1, Value: 1},
 				&moira.MetricValue{Timestamp: tsOlder2 + 5, RetentionTimestamp: tsOlder2, Value: 2},
@@ -879,25 +874,25 @@ func TestCleanupOutdatedMetrics(t *testing.T) {
 				&moira.MetricValue{Timestamp: tsYounger1 + 5, RetentionTimestamp: tsYounger1, Value: 3},
 				&moira.MetricValue{Timestamp: tsYounger2 + 5, RetentionTimestamp: tsYounger2, Value: 4},
 			},
-		})
+		}, actualValues)
 
-		Convey("When clean up metrics with wrong value of duration was called (positive number)", func() {
+		t.Run("When clean up metrics with wrong value of duration was called (positive number)", func(t *testing.T) {
 			err = dataBase.CleanUpOutdatedMetrics(time.Hour)
-			So(
-				err,
-				ShouldResemble,
+			require.Equal(
+				t,
 				errors.New("clean up duration value must be less than zero, otherwise all metrics will be removed"),
+				err,
 			)
 		})
 
-		Convey("When clean up metrics older then 1 minute was called", func() {
+		t.Run("When clean up metrics older then 1 minute was called", func(t *testing.T) {
 			err = dataBase.CleanUpOutdatedMetrics(-time.Minute)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
-			Convey("No metrics older then 1 minute should be in database", func() {
+			t.Run("No metrics older then 1 minute should be in database", func(t *testing.T) {
 				actualValues, err = dataBase.GetMetricsValues([]string{metric1, metric2}, 0, tsNow)
-				So(err, ShouldBeNil)
-				So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+				require.NoError(t, err)
+				require.Equal(t, map[string][]*moira.MetricValue{
 					metric1: {
 						&moira.MetricValue{Timestamp: tsYounger1 + 5, RetentionTimestamp: tsYounger1, Value: 3},
 						&moira.MetricValue{Timestamp: tsYounger2 + 5, RetentionTimestamp: tsYounger2, Value: 4},
@@ -906,7 +901,7 @@ func TestCleanupOutdatedMetrics(t *testing.T) {
 						&moira.MetricValue{Timestamp: tsYounger1 + 5, RetentionTimestamp: tsYounger1, Value: 3},
 						&moira.MetricValue{Timestamp: tsYounger2 + 5, RetentionTimestamp: tsYounger2, Value: 4},
 					},
-				})
+				}, actualValues)
 			})
 		})
 	})
@@ -931,7 +926,7 @@ func TestCleanupFutureMetrics(t *testing.T) {
 
 	retention := 10
 
-	Convey("Test clean up future metrics", t, func() {
+	t.Run("Test clean up future metrics", func(t *testing.T) {
 		const (
 			metric1 = "metric1"
 			metric2 = "metric2"
@@ -978,7 +973,7 @@ func TestCleanupFutureMetrics(t *testing.T) {
 			Retention:          retention,
 		}
 
-		Convey("Without future metrics", func() {
+		t.Run("Without future metrics", func(t *testing.T) {
 			defer func() {
 				dataBase.metricsCache.Flush()
 			}()
@@ -988,21 +983,21 @@ func TestCleanupFutureMetrics(t *testing.T) {
 				matchedMetric3,
 				matchedMetric5,
 			})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{
 				matchedMetric2,
 				matchedMetric4,
 			})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			mockClock.EXPECT().NowUTC().Return(testTime).Times(1)
 
 			err = dataBase.CleanUpFutureMetrics(time.Hour)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			actualMetrics, err := dataBase.GetMetricsValues([]string{metric1, metric2, metric3}, testTimeUnix, testTimeUnix+int64(retention))
-			So(actualMetrics, ShouldResemble, map[string][]*moira.MetricValue{
+			require.Equal(t, map[string][]*moira.MetricValue{
 				metric1: {
 					{
 						RetentionTimestamp: testTimeUnix,
@@ -1034,11 +1029,11 @@ func TestCleanupFutureMetrics(t *testing.T) {
 						Value:              5,
 					},
 				},
-			})
-			So(err, ShouldBeNil)
+			}, actualMetrics)
+			require.NoError(t, err)
 		})
 
-		Convey("With future metrics", func() {
+		t.Run("With future metrics", func(t *testing.T) {
 			defer func() {
 				dataBase.metricsCache.Flush()
 			}()
@@ -1048,21 +1043,21 @@ func TestCleanupFutureMetrics(t *testing.T) {
 				matchedMetric3,
 				matchedMetric5,
 			})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{
 				matchedMetric2,
 				matchedMetric4,
 			})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			mockClock.EXPECT().NowUTC().Return(testTime).Times(1)
 
 			err = dataBase.CleanUpFutureMetrics(5 * time.Second)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			actualMetrics, err := dataBase.GetMetricsValues([]string{metric1, metric2, metric3}, testTimeUnix, testTimeUnix+int64(retention))
-			So(actualMetrics, ShouldResemble, map[string][]*moira.MetricValue{
+			require.Equal(t, map[string][]*moira.MetricValue{
 				metric1: {
 					{
 						RetentionTimestamp: testTimeUnix,
@@ -1084,8 +1079,8 @@ func TestCleanupFutureMetrics(t *testing.T) {
 						Value:              5,
 					},
 				},
-			})
-			So(err, ShouldBeNil)
+			}, actualMetrics)
+			require.NoError(t, err)
 		})
 	})
 }
@@ -1109,17 +1104,17 @@ func TestCleanupOutdatedPatternMetrics(t *testing.T) {
 		metric5 = "metric5"
 	)
 
-	Convey("Test clean up outdated pattern metrics", t, func() {
-		Convey("Without outdated metrics", func() {
+	t.Run("Test clean up outdated pattern metrics", func(t *testing.T) {
+		t.Run("Without outdated metrics", func(t *testing.T) {
 			defer func() {
 				err := dataBase.RemovePatternWithMetrics(pattern1)
-				So(err, ShouldBeNil)
+				require.NoError(t, err)
 
 				err = dataBase.RemovePatternWithMetrics(pattern2)
-				So(err, ShouldBeNil)
+				require.NoError(t, err)
 
 				err = dataBase.RemovePatternWithMetrics(pattern3)
-				So(err, ShouldBeNil)
+				require.NoError(t, err)
 			}()
 
 			matchedMetric1 := &moira.MatchedMetric{
@@ -1144,7 +1139,7 @@ func TestCleanupOutdatedPatternMetrics(t *testing.T) {
 			}
 
 			err := dataBase.addPatterns(pattern1, pattern2, pattern3)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{
 				matchedMetric1,
@@ -1153,35 +1148,35 @@ func TestCleanupOutdatedPatternMetrics(t *testing.T) {
 				matchedMetric4,
 				matchedMetric5,
 			})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			count, err := dataBase.CleanupOutdatedPatternMetrics()
-			So(err, ShouldBeNil)
-			So(count, ShouldEqual, 0)
+			require.NoError(t, err)
+			require.Equal(t, int64(0), count)
 
 			pattern1Metrics, err := dataBase.GetPatternMetrics(pattern1)
-			So(err, ShouldBeNil)
-			assert.ElementsMatch(t, pattern1Metrics, []string{metric1, metric2})
+			require.NoError(t, err)
+			require.ElementsMatch(t, pattern1Metrics, []string{metric1, metric2})
 
 			pattern2Metrics, err := dataBase.GetPatternMetrics(pattern2)
-			So(err, ShouldBeNil)
-			assert.ElementsMatch(t, pattern2Metrics, []string{metric3, metric4})
+			require.NoError(t, err)
+			require.ElementsMatch(t, pattern2Metrics, []string{metric3, metric4})
 
 			pattern3Metrics, err := dataBase.GetPatternMetrics(pattern3)
-			So(err, ShouldBeNil)
-			assert.ElementsMatch(t, pattern3Metrics, []string{metric5})
+			require.NoError(t, err)
+			require.ElementsMatch(t, pattern3Metrics, []string{metric5})
 		})
 
-		Convey("With outdated metrics", func() {
+		t.Run("With outdated metrics", func(t *testing.T) {
 			defer func() {
 				err := dataBase.RemovePatternWithMetrics(pattern1)
-				So(err, ShouldBeNil)
+				require.NoError(t, err)
 
 				err = dataBase.RemovePatternWithMetrics(pattern2)
-				So(err, ShouldBeNil)
+				require.NoError(t, err)
 
 				err = dataBase.RemovePatternWithMetrics(pattern3)
-				So(err, ShouldBeNil)
+				require.NoError(t, err)
 			}()
 
 			matchedMetric1 := &moira.MatchedMetric{
@@ -1194,38 +1189,38 @@ func TestCleanupOutdatedPatternMetrics(t *testing.T) {
 			}
 
 			err := dataBase.addPatterns(pattern1, pattern2, pattern3)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{
 				matchedMetric1,
 				matchedMetric3,
 			})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			err = dataBase.AddPatternMetric(pattern1, metric2)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			err = dataBase.AddPatternMetric(pattern2, metric4)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			err = dataBase.AddPatternMetric(pattern3, metric5)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			count, err := dataBase.CleanupOutdatedPatternMetrics()
-			So(err, ShouldBeNil)
-			So(count, ShouldEqual, 3)
+			require.NoError(t, err)
+			require.Equal(t, int64(3), count)
 
 			pattern1Metrics, err := dataBase.GetPatternMetrics(pattern1)
-			So(err, ShouldBeNil)
-			assert.ElementsMatch(t, pattern1Metrics, []string{metric1})
+			require.NoError(t, err)
+			require.ElementsMatch(t, pattern1Metrics, []string{metric1})
 
 			pattern2Metrics, err := dataBase.GetPatternMetrics(pattern2)
-			So(err, ShouldBeNil)
-			assert.ElementsMatch(t, pattern2Metrics, []string{metric3})
+			require.NoError(t, err)
+			require.ElementsMatch(t, pattern2Metrics, []string{metric3})
 
 			pattern3Metrics, err := dataBase.GetPatternMetrics(pattern3)
-			So(err, ShouldBeNil)
-			assert.ElementsMatch(t, pattern3Metrics, []string{})
+			require.NoError(t, err)
+			require.ElementsMatch(t, pattern3Metrics, []string{})
 		})
 	})
 }
@@ -1249,17 +1244,17 @@ func TestGetNonExistentPatternMetrics(t *testing.T) {
 		metric5 = "metric5"
 	)
 
-	Convey("Test get non existent pattern metrics", t, func() {
-		Convey("Without non existent metrics", func() {
+	t.Run("Test get non existent pattern metrics", func(t *testing.T) {
+		t.Run("Without non existent metrics", func(t *testing.T) {
 			defer func() {
 				err := dataBase.RemovePatternWithMetrics(pattern1)
-				So(err, ShouldBeNil)
+				require.NoError(t, err)
 
 				err = dataBase.RemovePatternWithMetrics(pattern2)
-				So(err, ShouldBeNil)
+				require.NoError(t, err)
 
 				err = dataBase.RemovePatternWithMetrics(pattern3)
-				So(err, ShouldBeNil)
+				require.NoError(t, err)
 			}()
 
 			matchedMetric1 := &moira.MatchedMetric{
@@ -1284,7 +1279,7 @@ func TestGetNonExistentPatternMetrics(t *testing.T) {
 			}
 
 			err := dataBase.addPatterns(pattern1, pattern2, pattern3)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{
 				matchedMetric1,
@@ -1293,31 +1288,31 @@ func TestGetNonExistentPatternMetrics(t *testing.T) {
 				matchedMetric4,
 				matchedMetric5,
 			})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			pattern1Metrics, err := dataBase.getNonExistentPatternMetrics(pattern1)
-			So(err, ShouldBeNil)
-			assert.ElementsMatch(t, pattern1Metrics, []string{})
+			require.NoError(t, err)
+			require.ElementsMatch(t, pattern1Metrics, []string{})
 
 			pattern2Metrics, err := dataBase.getNonExistentPatternMetrics(pattern2)
-			So(err, ShouldBeNil)
-			assert.ElementsMatch(t, pattern2Metrics, []string{})
+			require.NoError(t, err)
+			require.ElementsMatch(t, pattern2Metrics, []string{})
 
 			pattern3Metrics, err := dataBase.getNonExistentPatternMetrics(pattern3)
-			So(err, ShouldBeNil)
-			assert.ElementsMatch(t, pattern3Metrics, []string{})
+			require.NoError(t, err)
+			require.ElementsMatch(t, pattern3Metrics, []string{})
 		})
 
-		Convey("With outdated metrics", func() {
+		t.Run("With outdated metrics", func(t *testing.T) {
 			defer func() {
 				err := dataBase.RemovePatternWithMetrics(pattern1)
-				So(err, ShouldBeNil)
+				require.NoError(t, err)
 
 				err = dataBase.RemovePatternWithMetrics(pattern2)
-				So(err, ShouldBeNil)
+				require.NoError(t, err)
 
 				err = dataBase.RemovePatternWithMetrics(pattern3)
-				So(err, ShouldBeNil)
+				require.NoError(t, err)
 			}()
 
 			matchedMetric1 := &moira.MatchedMetric{
@@ -1330,34 +1325,34 @@ func TestGetNonExistentPatternMetrics(t *testing.T) {
 			}
 
 			err := dataBase.addPatterns(pattern1, pattern2, pattern3)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			err = dataBase.SaveMetrics([]*moira.MatchedMetric{
 				matchedMetric1,
 				matchedMetric3,
 			})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			err = dataBase.AddPatternMetric(pattern1, metric2)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			err = dataBase.AddPatternMetric(pattern2, metric4)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			err = dataBase.AddPatternMetric(pattern3, metric5)
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
 			pattern1Metrics, err := dataBase.getNonExistentPatternMetrics(pattern1)
-			So(err, ShouldBeNil)
-			assert.ElementsMatch(t, pattern1Metrics, []string{metric2})
+			require.NoError(t, err)
+			require.ElementsMatch(t, pattern1Metrics, []string{metric2})
 
 			pattern2Metrics, err := dataBase.getNonExistentPatternMetrics(pattern2)
-			So(err, ShouldBeNil)
-			assert.ElementsMatch(t, pattern2Metrics, []string{metric4})
+			require.NoError(t, err)
+			require.ElementsMatch(t, pattern2Metrics, []string{metric4})
 
 			pattern3Metrics, err := dataBase.getNonExistentPatternMetrics(pattern3)
-			So(err, ShouldBeNil)
-			assert.ElementsMatch(t, pattern3Metrics, []string{metric5})
+			require.NoError(t, err)
+			require.ElementsMatch(t, pattern3Metrics, []string{metric5})
 		})
 	})
 }
@@ -1369,7 +1364,7 @@ func TestCleanupAbandonedRetention(t *testing.T) {
 
 	defer dataBase.Flush()
 
-	Convey("Given 2 metrics", t, func() {
+	t.Run("Given 2 metrics", func(t *testing.T) {
 		const (
 			metric1 = "my.test.super.metric"
 			metric2 = "my.test.super.metric2"
@@ -1391,14 +1386,14 @@ func TestCleanupAbandonedRetention(t *testing.T) {
 		}
 
 		err := dataBase.SaveMetrics([]*moira.MatchedMetric{metric1Value})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		err = dataBase.SaveMetrics([]*moira.MatchedMetric{metric2Value})
-		So(err, ShouldBeNil)
+		require.NoError(t, err)
 
 		actualValues, err := dataBase.GetMetricsValues([]string{metric1, metric2}, 0, tsNow)
-		So(err, ShouldBeNil)
-		So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+		require.NoError(t, err)
+		require.Equal(t, map[string][]*moira.MetricValue{
 			metric1: {
 				&moira.MetricValue{
 					RetentionTimestamp: tsOlder,
@@ -1411,16 +1406,16 @@ func TestCleanupAbandonedRetention(t *testing.T) {
 					Timestamp:          tsOlder,
 				},
 			},
-		})
+		}, actualValues)
 
-		Convey("When clean up retentions was called with existent retention and non-existent metric-data in database", func() {
+		t.Run("When clean up retentions was called with existent retention and non-existent metric-data in database", func(t *testing.T) {
 			client := *dataBase.client
 
 			client.Del(dataBase.context, metricDataKey(metric1))
 
 			actualValues, err = dataBase.GetMetricsValues([]string{metric1, metric2}, 0, tsNow)
-			So(err, ShouldBeNil)
-			So(actualValues, ShouldResemble, map[string][]*moira.MetricValue{
+			require.NoError(t, err)
+			require.Equal(t, map[string][]*moira.MetricValue{
 				metric1: {},
 				metric2: {
 					&moira.MetricValue{
@@ -1428,17 +1423,17 @@ func TestCleanupAbandonedRetention(t *testing.T) {
 						Timestamp:          tsOlder,
 					},
 				},
-			})
+			}, actualValues)
 
 			err = dataBase.CleanUpAbandonedRetentions()
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
-			Convey("metric1 retention key shouldn't be and metric2 retention key should be in database", func() {
+			t.Run("metric1 retention key shouldn't be and metric2 retention key should be in database", func(t *testing.T) {
 				isMetric1RetentionExists := client.Exists(dataBase.context, metricRetentionKey(metric1)).Val() == 1
-				So(isMetric1RetentionExists, ShouldBeFalse)
+				require.False(t, isMetric1RetentionExists)
 
 				isMetric2RetentionExists := client.Exists(dataBase.context, metricRetentionKey(metric2)).Val() == 1
-				So(isMetric2RetentionExists, ShouldBeTrue)
+				require.True(t, isMetric2RetentionExists)
 			})
 		})
 	})
@@ -1455,7 +1450,7 @@ func TestRemoveMetricsByPrefix(t *testing.T) {
 
 	const pattern = "my.test.*.metric*"
 
-	Convey("Given metrics with pattern my.test.*", t, func() {
+	t.Run("Given metrics with pattern my.test.*", func(t *testing.T) {
 		for i := 1; i <= 10; i++ {
 			err := dataBase.SaveMetrics(
 				[]*moira.MatchedMetric{
@@ -1468,7 +1463,7 @@ func TestRemoveMetricsByPrefix(t *testing.T) {
 						Value:              1,
 					},
 				})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 		}
 
 		for i := 1; i <= 10; i++ {
@@ -1483,33 +1478,33 @@ func TestRemoveMetricsByPrefix(t *testing.T) {
 						Value:              1,
 					},
 				})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 		}
 
 		result := client.Keys(dataBase.context, "moira-metric-data:my.test*").Val()
-		So(len(result), ShouldResemble, 20)
+		require.Len(t, result, 20)
 		result = client.Keys(dataBase.context, "moira-metric-retention:my.test*").Val()
-		So(len(result), ShouldResemble, 20)
+		require.Len(t, result, 20)
 
 		patternMetricsCount := client.SCard(dataBase.context, "moira-pattern-metrics:my.test.*.metric*").Val()
-		So(patternMetricsCount, ShouldResemble, int64(20))
+		require.Equal(t, int64(20), patternMetricsCount)
 
-		Convey("When remove metrics by prefix my.test.super. was called", func() {
+		t.Run("When remove metrics by prefix my.test.super. was called", func(t *testing.T) {
 			err := dataBase.RemoveMetricsByPrefix("my.test.super.")
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
-			Convey("No metric data for metrics with this prefix should not exist", func() {
+			t.Run("No metric data for metrics with this prefix should not exist", func(t *testing.T) {
 				result = client.Keys(dataBase.context, "moira-metric-data:my.test*").Val()
-				So(len(result), ShouldResemble, 10)
+				require.Len(t, result, 10)
 				result = client.Keys(dataBase.context, "moira-metric-retention:my.test*").Val()
-				So(len(result), ShouldResemble, 10)
+				require.Len(t, result, 10)
 				result = client.Keys(dataBase.context, "moira-metric-data:my.test.mega.*").Val()
-				So(len(result), ShouldResemble, 10)
+				require.Len(t, result, 10)
 				result = client.Keys(dataBase.context, "moira-metric-retention:my.test.mega.*").Val()
-				So(len(result), ShouldResemble, 10)
+				require.Len(t, result, 10)
 
 				patternMetricsCount := client.SCard(dataBase.context, "moira-pattern-metrics:my.test.*.metric*").Val()
-				So(patternMetricsCount, ShouldResemble, int64(10))
+				require.Equal(t, int64(10), patternMetricsCount)
 			})
 		})
 	})
@@ -1526,7 +1521,7 @@ func TestRemoveAllMetrics(t *testing.T) {
 
 	const pattern = "my.test.*.metric*"
 
-	Convey("Given metrics with pattern my.test.*", t, func() {
+	t.Run("Given metrics with pattern my.test.*", func(t *testing.T) {
 		for i := 1; i <= 10; i++ {
 			err := dataBase.SaveMetrics(
 				[]*moira.MatchedMetric{
@@ -1539,7 +1534,7 @@ func TestRemoveAllMetrics(t *testing.T) {
 						Value:              1,
 					},
 				})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 		}
 
 		for i := 1; i <= 10; i++ {
@@ -1554,28 +1549,28 @@ func TestRemoveAllMetrics(t *testing.T) {
 						Value:              1,
 					},
 				})
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 		}
 
 		result := client.Keys(dataBase.context, "moira-metric-data:my.test*").Val()
-		So(len(result), ShouldResemble, 20)
+		require.Len(t, result, 20)
 		result = client.Keys(dataBase.context, "moira-metric-retention:my.test*").Val()
-		So(len(result), ShouldResemble, 20)
+		require.Len(t, result, 20)
 
 		patternMetricsCount := client.SCard(dataBase.context, "moira-pattern-metrics:my.test.*.metric*").Val()
-		So(patternMetricsCount, ShouldResemble, int64(20))
+		require.Equal(t, int64(20), patternMetricsCount)
 
-		Convey("When remove all metrics was called", func() {
+		t.Run("When remove all metrics was called", func(t *testing.T) {
 			err := dataBase.RemoveAllMetrics()
-			So(err, ShouldBeNil)
+			require.NoError(t, err)
 
-			Convey("No metric data should not exist", func() {
+			t.Run("No metric data should not exist", func(t *testing.T) {
 				result = client.Keys(dataBase.context, "moira-metric-data:*").Val()
-				So(len(result), ShouldResemble, 0)
+				require.Empty(t, result)
 				result = client.Keys(dataBase.context, "moira-metric-retention:*").Val()
-				So(len(result), ShouldResemble, 0)
+				require.Empty(t, result)
 				result = client.Keys(dataBase.context, "moira-pattern-metrics*").Val()
-				So(len(result), ShouldResemble, 0)
+				require.Empty(t, result)
 			})
 		})
 	})
