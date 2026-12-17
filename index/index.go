@@ -63,6 +63,14 @@ func (index *Index) Start() error {
 
 	err := index.fillIndex()
 	if err != nil {
+		index.inProgress = false
+
+		if closeErr := index.triggerIndex.Close(); closeErr != nil {
+			index.logger.Warning().
+				Error(closeErr).
+				Msg("Failed to close search index after fill error")
+		}
+
 		return err
 	}
 
