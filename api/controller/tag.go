@@ -36,6 +36,8 @@ func GetAllTagsAndSubscriptions(database moira.Database, logger moira.Logger) (*
 					Msg("Failed to get tag's subscriptions")
 
 				rch <- nil
+
+				return
 			}
 
 			for _, subscription := range subscriptions {
@@ -51,6 +53,8 @@ func GetAllTagsAndSubscriptions(database moira.Database, logger moira.Logger) (*
 					Msg("Failed to get tag trigger IDs")
 
 				rch <- nil
+
+				return
 			}
 
 			rch <- tagStat

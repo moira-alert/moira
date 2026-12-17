@@ -13,6 +13,12 @@ import (
 func TestTriggerIndex_Search(t *testing.T) {
 	var newIndex *TriggerIndex
 
+	t.Cleanup(func() {
+		if newIndex != nil {
+			_ = newIndex.Close()
+		}
+	})
+
 	var err error
 
 	var count int64

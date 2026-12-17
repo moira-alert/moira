@@ -12,13 +12,15 @@ func (index *Index) writeByBatches(triggerIDs []string, batchSize int) error {
 	triggerIDsBatches := moira.ChunkSlice(triggerIDs, batchSize)
 	triggerChecksChan, errorsChan := index.getTriggerChecksBatches(triggerIDsBatches)
 
-	return index.handleTriggerBatches(triggerChecksChan, errorsChan, len(triggerIDs))
+	return index.handleTriggerBatches(triggerChecksChan, errorsChan, len(triggerIDs), len(triggerIDsBatches))
 }
 
 func (index *Index) getTriggerChecksBatches(triggerIDsBatches [][]string) (triggerChecksChan chan []*moira.TriggerCheck, errors chan error) {
 	wg := sync.WaitGroup{}
-	triggerChecksChan = make(chan []*moira.TriggerCheck)
-	errors = make(chan error)
+	// Buffer channels by the number of batches: on an error the consumer returns
+	// early, and unbuffered channels would leave the other producers blocked forever.
+	triggerChecksChan = make(chan []*moira.TriggerCheck, len(triggerIDsBatches))
+	errors = make(chan error, len(triggerIDsBatches))
 
 	for _, triggerIDsBatch := range triggerIDsBatches {
 		wg.Add(1)
@@ -70,8 +72,8 @@ func (index *Index) getTriggerChecksWithRetries(batch []string) ([]*moira.Trigge
 	return nil, fmt.Errorf("cannot get trigger checks from DB after %d tries, last error: %s", triesCount, err.Error())
 }
 
-func (index *Index) handleTriggerBatches(triggerChecksChan chan []*moira.TriggerCheck, getTriggersErrors chan error, triggersTotal int) error {
-	indexErrors := make(chan error)
+func (index *Index) handleTriggerBatches(triggerChecksChan chan []*moira.TriggerCheck, getTriggersErrors chan error, triggersTotal, batchesCount int) error {
+	indexErrors := make(chan error, batchesCount)
 
 	wg := &sync.WaitGroup{}
 	defer wg.Wait()

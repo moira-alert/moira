@@ -28,6 +28,8 @@ func GetAllPatterns(database moira.Database, logger moira.Logger) (*dto.PatternL
 					Msg("Failed to get pattern trigger IDs")
 
 				rch <- nil
+
+				return
 			}
 
 			triggers, err := database.GetTriggers(triggerIDs)
@@ -37,6 +39,8 @@ func GetAllPatterns(database moira.Database, logger moira.Logger) (*dto.PatternL
 					Msg("Failed to get trigger")
 
 				rch <- nil
+
+				return
 			}
 
 			metrics, err := database.GetPatternMetrics(pattern)
@@ -46,6 +50,8 @@ func GetAllPatterns(database moira.Database, logger moira.Logger) (*dto.PatternL
 					Msg("Failed to get pattern metrics")
 
 				rch <- nil
+
+				return
 			}
 
 			patternData := dto.PatternData{

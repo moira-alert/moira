@@ -31,6 +31,7 @@ func TestGetTriggerChecksWithRetries(t *testing.T) {
 	require.NoError(t, err)
 
 	index := NewSearchIndex(logger, dataBase, metrics.NewDummyRegistry(), metricsRegistry)
+	defer index.triggerIndex.Close() //nolint:errcheck
 	randomBatch := []string{"123", "123"}
 	expectedData := []*moira.TriggerCheck{{Throttling: 123}}
 	expectedError := fmt.Errorf("random error")
@@ -75,7 +76,9 @@ func TestIndex_CreateAndFill(t *testing.T) {
 		require.NoError(t, err)
 
 		index := NewSearchIndex(logger, dataBase, metrics.NewDummyRegistry(), metricsRegistry)
+		defer index.triggerIndex.Close() //nolint:errcheck
 		emptyIndex, _ := bleve.CreateTriggerIndex(bleveOriginal.NewIndexMapping())
+		defer emptyIndex.Close() //nolint:errcheck
 		So(index.triggerIndex, ShouldHaveSameTypeAs, emptyIndex)
 	})
 
@@ -84,6 +87,7 @@ func TestIndex_CreateAndFill(t *testing.T) {
 		require.NoError(t, err)
 
 		index := NewSearchIndex(logger, dataBase, metrics.NewDummyRegistry(), metricsRegistry)
+		defer index.triggerIndex.Close() //nolint:errcheck
 		dataBase.EXPECT().GetAllTriggerIDs().Return(triggerIDs, nil)
 		dataBase.EXPECT().GetTriggerChecks(triggerIDs).Return(triggerChecksPointers, nil)
 
@@ -99,6 +103,7 @@ func TestIndex_CreateAndFill(t *testing.T) {
 		require.NoError(t, err)
 
 		index := NewSearchIndex(logger, dataBase, metrics.NewDummyRegistry(), metricsRegistry)
+		defer index.triggerIndex.Close() //nolint:errcheck
 		dataBase.EXPECT().GetTriggerChecks(triggerIDs).Return(triggerChecksPointers, nil)
 		err = index.writeByBatches(triggerIDs, defaultIndexBatchSize)
 		So(err, ShouldBeNil)
@@ -117,6 +122,7 @@ func TestIndex_CreateAndFill(t *testing.T) {
 		require.NoError(t, err)
 
 		index := NewSearchIndex(logger, dataBase, metrics.NewDummyRegistry(), metricsRegistry)
+		defer index.triggerIndex.Close() //nolint:errcheck
 		err = index.writeByBatches(triggerIDs, batchSize)
 		So(err, ShouldBeNil)
 
@@ -129,6 +135,7 @@ func TestIndex_CreateAndFill(t *testing.T) {
 		require.NoError(t, err)
 
 		index := NewSearchIndex(logger, dataBase, metrics.NewDummyRegistry(), metricsRegistry)
+		defer index.triggerIndex.Close() //nolint:errcheck
 		expectedError := fmt.Errorf("test")
 
 		dataBase.EXPECT().GetTriggerChecks(triggerIDs[:20]).Return(triggerChecksPointers[:20], nil)
@@ -142,6 +149,7 @@ func TestIndex_CreateAndFill(t *testing.T) {
 		require.NoError(t, err)
 
 		index := NewSearchIndex(logger, dataBase, metrics.NewDummyRegistry(), metricsRegistry)
+		defer index.triggerIndex.Close() //nolint:errcheck
 
 		// first time
 		dataBase.EXPECT().GetTriggerChecks(triggerIDs).Return(triggerChecksPointers, nil)
@@ -171,6 +179,7 @@ func TestIndex_Start(t *testing.T) {
 	require.NoError(t, err)
 
 	index := NewSearchIndex(logger, dataBase, metrics.NewDummyRegistry(), metricsRegistry)
+	defer index.triggerIndex.Close() //nolint:errcheck
 
 	triggerTestCases := fixtures.IndexedTriggerTestCases
 
@@ -213,6 +222,7 @@ func TestIndex_Errors(t *testing.T) {
 	require.NoError(t, err)
 
 	index := NewSearchIndex(logger, dataBase, metrics.NewDummyRegistry(), metricsRegistry)
+	defer index.triggerIndex.Close() //nolint:errcheck
 
 	Convey("Test Start index error", t, func() {
 		dataBase.EXPECT().GetAllTriggerIDs().Return(make([]string, 0), fmt.Errorf("very bad error"))

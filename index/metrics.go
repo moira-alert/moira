@@ -6,6 +6,7 @@ import (
 
 func (index *Index) checkIndexedTriggersCount() error {
 	checkTicker := time.NewTicker(time.Millisecond * 100) //nolint
+	defer checkTicker.Stop()
 
 	for {
 		select {
@@ -21,6 +22,7 @@ func (index *Index) checkIndexedTriggersCount() error {
 
 func (index *Index) checkIndexActualizationLag() error {
 	checkTicker := time.NewTicker(time.Millisecond * 100) //nolint
+	defer checkTicker.Stop()
 
 	for {
 		select {
