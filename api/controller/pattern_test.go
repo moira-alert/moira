@@ -94,6 +94,7 @@ func TestGetAllPatterns(t *testing.T) {
 		// Otherwise it sends a second time and blocks forever, leaking a goroutine.
 		Convey("GetPatternTriggerIDs error", func() {
 			expected := fmt.Errorf("can not get pattern trigger ids")
+
 			dataBase.EXPECT().GetPatterns().Return([]string{pattern1, pattern2}, nil)
 			dataBase.EXPECT().GetPatternTriggerIDs(gomock.Any()).Return(nil, expected).Times(2)
 			list, err := GetAllPatterns(dataBase, logger)

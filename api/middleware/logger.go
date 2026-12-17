@@ -171,10 +171,8 @@ func (w *responseWriterWithBody) Write(buf []byte) (int, error) {
 
 	if err == nil && w.body.Len() < maxErrorResponseBodySize {
 		limit := maxErrorResponseBodySize - w.body.Len()
-		_, err2 := w.body.Write(buf[:min(n, limit)])
-
-		if err2 != nil {
-			err = err2
+		if _, writeErr := w.body.Write(buf[:min(n, limit)]); writeErr != nil {
+			err = writeErr
 		}
 	}
 

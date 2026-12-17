@@ -208,6 +208,7 @@ func TestGetAllTagsAndSubscriptions(t *testing.T) {
 		// Otherwise it sends a second time and blocks forever, leaking a goroutine.
 		Convey("GetTagsSubscriptions error", func() {
 			expected := fmt.Errorf("can not get tag subscriptions")
+
 			database.EXPECT().GetTagNames().Return([]string{"tag21", "tag22"}, nil)
 			database.EXPECT().GetTagsSubscriptions(gomock.Any()).Return(nil, expected).Times(2)
 			stat, err := GetAllTagsAndSubscriptions(database, logger)
