@@ -10,6 +10,8 @@ const actualizerRunInterval = time.Second
 
 func (index *Index) runIndexActualizer() error {
 	ticker := time.NewTicker(actualizerRunInterval)
+	defer ticker.Stop()
+
 	index.logger.Info().
 		Interface("actualizer_interval", actualizerRunInterval).
 		Msg("Start index actualizer: reindex changed triggers in loop with given interval")

@@ -64,6 +64,10 @@ func runBenchmark(b *testing.B, triggersSize int, batchSize int) {
 			Int("batch_size", batchSize).
 			Int("triggers_count", triggersSize).
 			Msg("[Benchmark] Finish")
+
+		if newIndex != nil {
+			_ = newIndex.Close()
+		}
 	}
 }
 
