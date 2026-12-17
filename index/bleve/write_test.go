@@ -11,11 +11,11 @@ import (
 func TestTriggerIndex_Write(t *testing.T) {
 	var newIndex *TriggerIndex
 
-	t.Cleanup(func() {
+	defer func() {
 		if newIndex != nil {
 			_ = newIndex.Close()
 		}
-	})
+	}()
 
 	var err error
 
