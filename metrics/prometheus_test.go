@@ -75,10 +75,12 @@ func TestGetPrometheusMetricName(t *testing.T) {
 
 func TestPrometheusRegistryAdapterSanitizesMetricNames(t *testing.T) {
 	// Strict validation rejects names accepted by the UTF-8 default.
-	validationScheme := model.NameValidationScheme
-	model.NameValidationScheme = model.LegacyValidation
+	// The global is deprecated, but client_golang still reads it when it validates names.
+	validationScheme := model.NameValidationScheme      //nolint:staticcheck
+	model.NameValidationScheme = model.LegacyValidation //nolint:staticcheck
+
 	t.Cleanup(func() {
-		model.NameValidationScheme = validationScheme
+		model.NameValidationScheme = validationScheme //nolint:staticcheck
 	})
 
 	tests := []struct {
