@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -10,6 +11,8 @@ import (
 )
 
 const namespace = "moira"
+
+var invalidPrometheusMetricSegmentChars = regexp.MustCompile(`[^a-zA-Z0-9_:]`)
 
 func NewPrometheusRegistry() *prometheus.Registry {
 	registry := prometheus.NewRegistry()
@@ -121,5 +124,10 @@ func (source *prometheusCounter) Count() int64 {
 }
 
 func getPrometheusMetricName(path []string) string {
-	return strings.Join(path, "_")
+	segments := make([]string, len(path))
+	for i, segment := range path {
+		segments[i] = invalidPrometheusMetricSegmentChars.ReplaceAllString(segment, "_")
+	}
+
+	return strings.Join(segments, "_")
 }
