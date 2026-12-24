@@ -25,8 +25,11 @@ func (index *Index) checkIfIndexIsReady() bool {
 		return true
 	}
 
-	timeout := time.After(indexWaitTimeout)
-	ticker := time.NewTicker(time.Second * 1)
+	timeout := time.NewTimer(indexWaitTimeout)
+	defer timeout.Stop()
+
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
 
 	for {
 		select {
@@ -34,7 +37,7 @@ func (index *Index) checkIfIndexIsReady() bool {
 			if index.IsReady() {
 				return true
 			}
-		case <-timeout:
+		case <-timeout.C:
 			return index.IsReady()
 		}
 	}

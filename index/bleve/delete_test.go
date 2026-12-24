@@ -11,6 +11,12 @@ import (
 func TestTriggerIndex_Delete(t *testing.T) {
 	var newIndex *TriggerIndex
 
+	defer func() {
+		if newIndex != nil {
+			_ = newIndex.Close()
+		}
+	}()
+
 	var err error
 
 	var count int64

@@ -1,6 +1,8 @@
 package index
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -10,15 +12,18 @@ import (
 
 func (index *Index) writeByBatches(triggerIDs []string, batchSize int) error {
 	triggerIDsBatches := moira.ChunkSlice(triggerIDs, batchSize)
-	triggerChecksChan, errorsChan := index.getTriggerChecksBatches(triggerIDsBatches)
 
-	return index.handleTriggerBatches(triggerChecksChan, errorsChan, len(triggerIDs))
+	return index.handleTriggerBatches(triggerIDsBatches, len(triggerIDs))
 }
 
-func (index *Index) getTriggerChecksBatches(triggerIDsBatches [][]string) (triggerChecksChan chan []*moira.TriggerCheck, errors chan error) {
+func (index *Index) getTriggerChecksBatches(
+	ctx context.Context,
+	triggerIDsBatches [][]string,
+) (triggerChecksChan chan []*moira.TriggerCheck, errorsChan chan error) {
 	wg := sync.WaitGroup{}
-	triggerChecksChan = make(chan []*moira.TriggerCheck)
-	errors = make(chan error)
+
+	triggerChecksChan = make(chan []*moira.TriggerCheck, len(triggerIDsBatches))
+	errorsChan = make(chan error, len(triggerIDsBatches))
 
 	for _, triggerIDsBatch := range triggerIDsBatches {
 		wg.Add(1)
@@ -26,9 +31,16 @@ func (index *Index) getTriggerChecksBatches(triggerIDsBatches [][]string) (trigg
 		go func(batch []string) {
 			defer wg.Done()
 
-			newBatch, err := index.getTriggerChecksWithRetries(batch)
+			if ctx.Err() != nil {
+				return
+			}
+
+			newBatch, err := index.getTriggerChecksWithRetries(ctx, batch)
 			if err != nil {
-				errors <- err
+				if !errors.Is(err, context.Canceled) {
+					errorsChan <- err
+				}
+
 				return
 			}
 
@@ -43,17 +55,24 @@ func (index *Index) getTriggerChecksBatches(triggerIDsBatches [][]string) (trigg
 	go func() {
 		wg.Wait()
 		close(triggerChecksChan)
-		close(errors)
+		close(errorsChan)
 	}()
 
-	return triggerChecksChan, errors
+	return triggerChecksChan, errorsChan
 }
 
-func (index *Index) getTriggerChecksWithRetries(batch []string) ([]*moira.TriggerCheck, error) {
+func (index *Index) getTriggerChecksWithRetries(
+	ctx context.Context,
+	batch []string,
+) ([]*moira.TriggerCheck, error) {
 	var err error
 
 	triesCount := 3
 	for i := 1; i <= triesCount; i++ {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+
 		var newBatch []*moira.TriggerCheck
 
 		newBatch, err = index.database.GetTriggerChecks(batch)
@@ -67,59 +86,80 @@ func (index *Index) getTriggerChecksWithRetries(batch []string) ([]*moira.Trigge
 			Msg("Cannot get trigger checks from DB")
 	}
 
-	return nil, fmt.Errorf("cannot get trigger checks from DB after %d tries, last error: %s", triesCount, err.Error())
+	return nil, fmt.Errorf("cannot get trigger checks from DB after %d tries, last error: %w", triesCount, err)
 }
 
-func (index *Index) handleTriggerBatches(triggerChecksChan chan []*moira.TriggerCheck, getTriggersErrors chan error, triggersTotal int) error {
-	indexErrors := make(chan error)
+func (index *Index) handleTriggerBatches(triggerIDsBatches [][]string, triggersTotal int) error {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 
-	wg := &sync.WaitGroup{}
-	defer wg.Wait()
+	triggerChecksChan, getTriggersErrors := index.getTriggerChecksBatches(ctx, triggerIDsBatches)
+
+	var firstErr error
+
+	var once sync.Once
+
+	recordError := func(err error) {
+		once.Do(func() {
+			firstErr = err
+
+			cancel()
+		})
+	}
+
+	wg := sync.WaitGroup{}
+
+	// Watch DB errors concurrently so the first failure cancels all remaining work.
+	wg.Add(1)
+
+	go func() {
+		defer wg.Done()
+
+		for err := range getTriggersErrors {
+			index.logger.Error().
+				Error(err).
+				Msg("Cannot get trigger checks from DB")
+
+			recordError(err)
+		}
+	}()
 
 	var count int64
 
-	for {
-		select {
-		case batch, ok := <-triggerChecksChan:
-			if !ok {
-				return nil
+	for batch := range triggerChecksChan {
+		if ctx.Err() != nil {
+			continue
+		}
+
+		wg.Add(1)
+
+		go func(b []*moira.TriggerCheck) {
+			defer wg.Done()
+
+			if ctx.Err() != nil {
+				return
 			}
 
-			wg.Add(1)
-
-			go func(b []*moira.TriggerCheck) {
-				defer wg.Done()
-
-				err2 := index.triggerIndex.Write(b)
-				atomic.AddInt64(&count, int64(len(b)))
-
-				if err2 != nil {
-					indexErrors <- err2
-					return
-				}
-
-				index.logger.Debug().
-					Int("batch_size", len(batch)).
-					Int64("count", atomic.LoadInt64(&count)).
-					Int("triggers_total", triggersTotal).
-					Msg("Batch of triggers added to index")
-			}(batch)
-		case err, ok := <-getTriggersErrors:
-			if ok {
-				index.logger.Error().
-					Error(err).
-					Msg("Cannot get trigger checks from DB")
-			}
-
-			return err
-		case err, ok := <-indexErrors:
-			if ok {
+			if err := index.triggerIndex.Write(b); err != nil {
 				index.logger.Error().
 					Error(err).
 					Msg("Cannot index trigger checks")
+
+				recordError(err)
+
+				return
 			}
 
-			return err
-		}
+			atomic.AddInt64(&count, int64(len(b)))
+			index.logger.Debug().
+				Int("batch_size", len(b)).
+				Int64("count", atomic.LoadInt64(&count)).
+				Int("triggers_total", triggersTotal).
+				Msg("Batch of triggers added to index")
+		}(batch)
 	}
+
+	wg.Wait()
+
+	return firstErr
 }
