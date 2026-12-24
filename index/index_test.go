@@ -39,7 +39,7 @@ func TestGetTriggerChecksWithRetries(t *testing.T) {
 
 	Convey("Success get data from database with first try", t, func() {
 		dataBase.EXPECT().GetTriggerChecks(randomBatch).Return(expectedData, nil)
-		actualData, actualError := index.getTriggerChecksWithRetries(randomBatch)
+		actualData, actualError := index.getTriggerChecksWithRetries(context.Background(), randomBatch)
 		So(actualData, ShouldResemble, expectedData)
 		So(actualError, ShouldBeEmpty)
 	})
@@ -47,14 +47,14 @@ func TestGetTriggerChecksWithRetries(t *testing.T) {
 	Convey("Success get data from database with third try", t, func() {
 		dataBase.EXPECT().GetTriggerChecks(randomBatch).Return(nil, expectedError).Times(2)
 		dataBase.EXPECT().GetTriggerChecks(randomBatch).Return(expectedData, nil)
-		actualData, actualError := index.getTriggerChecksWithRetries(randomBatch)
+		actualData, actualError := index.getTriggerChecksWithRetries(context.Background(), randomBatch)
 		So(actualData, ShouldResemble, expectedData)
 		So(actualError, ShouldBeEmpty)
 	})
 
 	Convey("Fail get data from database with three tries", t, func() {
 		dataBase.EXPECT().GetTriggerChecks(randomBatch).Return(nil, expectedError).Times(3)
-		actualData, actualError := index.getTriggerChecksWithRetries(randomBatch)
+		actualData, actualError := index.getTriggerChecksWithRetries(context.Background(), randomBatch)
 		So(actualData, ShouldBeEmpty)
 		So(actualError.Error(), ShouldResemble, fmt.Sprintf("cannot get trigger checks from DB after 3 tries, last error: %v", expectedError))
 	})
