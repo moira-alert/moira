@@ -17,8 +17,7 @@ func (index *Index) writeByBatches(triggerIDs []string, batchSize int) error {
 
 func (index *Index) getTriggerChecksBatches(triggerIDsBatches [][]string) (triggerChecksChan chan []*moira.TriggerCheck, errors chan error) {
 	wg := sync.WaitGroup{}
-	// Buffer channels by the number of batches: on an error the consumer returns
-	// early, and unbuffered channels would leave the other producers blocked forever.
+
 	triggerChecksChan = make(chan []*moira.TriggerCheck, len(triggerIDsBatches))
 	errors = make(chan error, len(triggerIDsBatches))
 
