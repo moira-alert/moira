@@ -161,19 +161,12 @@ type responseWriterWithBody struct {
 	body bytes.Buffer
 }
 
-// maxErrorResponseBodySize limits how much of a response is kept in memory.
-// The buffered body is only used to add details to 5xx logs, so there is no
-// reason to copy arbitrarily large responses (trigger lists, plots, etc.).
-const maxErrorResponseBodySizeBytes = 64 * 1024
-
 func (w *responseWriterWithBody) Write(buf []byte) (int, error) {
 	n, err := w.ResponseWriter.Write(buf)
+	_, err2 := w.body.Write(buf[:n])
 
-	if err == nil && w.body.Len() < maxErrorResponseBodySizeBytes {
-		limit := maxErrorResponseBodySizeBytes - w.body.Len()
-		if _, writeErr := w.body.Write(buf[:min(n, limit)]); writeErr != nil {
-			err = writeErr
-		}
+	if err == nil {
+		err = err2
 	}
 
 	return n, err
