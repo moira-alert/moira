@@ -1,6 +1,8 @@
 package index
 
 import (
+	"errors"
+
 	"github.com/moira-alert/moira"
 	"github.com/moira-alert/moira/index/bleve"
 	"github.com/moira-alert/moira/index/mapping"
@@ -97,9 +99,5 @@ func (index *Index) Stop() error {
 
 	err := index.tomb.Wait()
 
-	if closeErr := index.triggerIndex.Close(); err == nil {
-		err = closeErr
-	}
-
-	return err
+	return errors.Join(err, index.triggerIndex.Close())
 }
