@@ -47,6 +47,11 @@ prometheus_remote:
     metrics_ttl: 168h
     retries: 5
     retry_timeout: 15s
+# Optional plot curve colors override. Theme default palette is used when empty.
+# plotting:
+#   palette:
+#     - "#89da59"
+#     - "#90afc5"
 api:
   listen: ":8081"
   enable_cors: false

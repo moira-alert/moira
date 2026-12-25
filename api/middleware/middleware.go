@@ -48,6 +48,7 @@ var (
 	searchTextContextKey ContextKey = "searchText"
 	sortOrderContextKey  ContextKey = "sort"
 	selfStateChecksKey   ContextKey = "selfstateChecks"
+	plottingPaletteKey   ContextKey = "plottingPalette"
 
 	anonymousUser = "anonymous"
 )
@@ -207,4 +208,24 @@ func GetSortOrder(request *http.Request) api.SortOrder {
 // GetSelfStateChecksConfig returns selfstate.ChecksConfig.
 func GetSelfStateChecksConfig(request *http.Request) selfstate.ChecksConfig {
 	return request.Context().Value(selfStateChecksKey).(selfstate.ChecksConfig)
+}
+
+// PlottingPaletteContext sets configured plotting palette to request context.
+func PlottingPaletteContext(palette []string) func(next http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			ctx := context.WithValue(request.Context(), plottingPaletteKey, palette)
+			next.ServeHTTP(writer, request.WithContext(ctx))
+		})
+	}
+}
+
+// GetPlottingPalette returns configured plotting palette or nil if it was not set.
+func GetPlottingPalette(request *http.Request) []string {
+	palette, ok := request.Context().Value(plottingPaletteKey).([]string)
+	if !ok {
+		return nil
+	}
+
+	return palette
 }

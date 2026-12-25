@@ -24,6 +24,7 @@ type config struct {
 	Remotes             cmd.RemotesConfig             `yaml:",inline"`
 	NotificationHistory cmd.NotificationHistoryConfig `yaml:"notification_history"`
 	Checks              cmd.ChecksConfig              `yaml:"selfstate_checks"`
+	Plotting            cmd.PlottingConfig            `yaml:"plotting"`
 }
 
 func toCheckConfig(checksConfig cmd.ChecksConfig) *selfstate.ChecksConfig {

@@ -52,12 +52,13 @@ type Sentry struct {
 
 // Config for api configuration variables.
 type Config struct {
-	EnableCORS    bool
-	Listen        string
-	MetricsTTL    map[moira.ClusterKey]time.Duration
-	Flags         FeatureFlags
-	Authorization Authorization
-	Limits        LimitsConfig
+	EnableCORS      bool
+	Listen          string
+	MetricsTTL      map[moira.ClusterKey]time.Duration
+	Flags           FeatureFlags
+	Authorization   Authorization
+	Limits          LimitsConfig
+	PlottingPalette []string
 }
 
 // WebConfig is container for web ui configuration parameters.

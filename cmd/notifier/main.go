@@ -70,6 +70,13 @@ func main() {
 		String("moira_version", MoiraVersion).
 		Msg("Moira Notifier stopped.")
 
+	plottingPalette, err := config.Plotting.GetPalette()
+	if err != nil {
+		logger.Fatal().
+			Error(err).
+			Msg("Invalid plotting palette configuration")
+	}
+
 	holidayCalendar, err := config.HolidayCalendar.LoadCalendar()
 	if err != nil {
 		logger.Fatal().Error(err).Msg("Can`t configure holiday calendar")
@@ -102,6 +109,7 @@ func main() {
 	imageStoreMap := cmd.InitImageStores(config.ImageStores, logger)
 
 	notifierConfig := config.Notifier.getSettings(logger)
+	notifierConfig.PlottingPalette = plottingPalette
 
 	systemClock := clock.NewSystemClock()
 	schedulerConfig := notifier.SchedulerConfig{

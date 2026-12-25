@@ -73,7 +73,16 @@ func (notifier *StandardNotifier) buildNotificationPackagePlots(pkg Notification
 		return nil, 0, nil
 	}
 
-	plotTemplate, err := plotting.GetPlotTemplate(pkg.Plotting.Theme, notifier.config.Location)
+	palette := pkg.Plotting.Palette
+	if len(palette) == 0 {
+		palette = notifier.config.PlottingPalette
+	}
+
+	plotTemplate, err := plotting.GetPlotTemplateWithPalette(
+		pkg.Plotting.Theme,
+		palette,
+		notifier.config.Location,
+	)
 	if err != nil {
 		return nil, 0, err
 	}

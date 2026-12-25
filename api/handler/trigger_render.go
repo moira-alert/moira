@@ -31,6 +31,7 @@ import (
 //	@param		to			query	string	false	"End time for metrics retrieval"	default(now)
 //	@param		timezone	query	string	false	"Timezone for rendering"			default(UTC)
 //	@param		theme		query	string	false	"Plot theme"						default(light)
+//	@param		palette		query	string	false	"Comma-separated plot curve colors in hex format, e.g. ff0000,00ff00"
 //	@param		realtime	query	bool	false	"Fetch real-time data"				default(false)
 //	@success	200			"Rendered plot image successfully"
 //	@failure	400			{object}	api.ErrorResponse	"Bad request from client"
@@ -95,6 +96,12 @@ func getEvaluationParameters(request *http.Request) (sourceProvider *metricSourc
 		return sourceProvider, "", 0, 0, "", false, fmt.Errorf("failed to parse query string: %w", err)
 	}
 
+	if paletteParam := urlValues.Get("palette"); paletteParam != "" {
+		if _, err = plotting.ParsePalette(paletteParam); err != nil {
+			return sourceProvider, "", 0, 0, "", false, fmt.Errorf("invalid palette param: %w", err)
+		}
+	}
+
 	if from == 0 {
 		return sourceProvider, "", 0, 0, "", false, fmt.Errorf("can not parse from: %s", fromStr)
 	}
@@ -141,8 +148,16 @@ func buildRenderable(request *http.Request, trigger *moira.Trigger, metricsData 
 	}
 
 	plotTheme := urlValues.Get("theme")
+	curveColors := middleware.GetPlottingPalette(request)
 
-	plotTemplate, err := plotting.GetPlotTemplate(plotTheme, location)
+	if paletteParam := urlValues.Get("palette"); paletteParam != "" {
+		curveColors, err = plotting.ParsePalette(paletteParam)
+		if err != nil {
+			return nil, fmt.Errorf("can not parse plot palette %s", err.Error())
+		}
+	}
+
+	plotTemplate, err := plotting.GetPlotTemplateWithPalette(plotTheme, curveColors, location)
 	if err != nil {
 		return nil, fmt.Errorf("can not initialize plot theme %s", err.Error())
 	}

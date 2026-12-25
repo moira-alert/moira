@@ -60,6 +60,28 @@ func TestSubscriptionMuteOnHolidaysMapping(t *testing.T) {
 	}
 }
 
+func TestNormalizePlottingPalette(t *testing.T) {
+	t.Run("empty palette stays empty", func(t *testing.T) {
+		plotting := moira.PlottingData{}
+
+		require.NoError(t, normalizePlottingPalette(&plotting))
+		require.Nil(t, plotting.Palette)
+	})
+
+	t.Run("valid palette is normalized", func(t *testing.T) {
+		plotting := moira.PlottingData{Palette: []string{"#ff0000", " 00ff00 "}}
+
+		require.NoError(t, normalizePlottingPalette(&plotting))
+		require.Equal(t, []string{"ff0000", "00ff00"}, plotting.Palette)
+	})
+
+	t.Run("invalid palette returns error", func(t *testing.T) {
+		plotting := moira.PlottingData{Palette: []string{"red"}}
+
+		require.Error(t, normalizePlottingPalette(&plotting))
+	})
+}
+
 func TestSubscription_checkContacts(t *testing.T) {
 	Convey("checkContacts", t, func() {
 		mockCtrl := gomock.NewController(t)

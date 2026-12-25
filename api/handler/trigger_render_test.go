@@ -49,6 +49,24 @@ func TestRenderTrigger(t *testing.T) {
 			So(response.StatusCode, ShouldEqual, http.StatusBadRequest)
 		})
 
+		Convey("with the wrong palette parameter", func() {
+			testRequest := httptest.NewRequest(http.MethodGet, "/trigger/triggerID-0000000000001/render?palette=ff0000,invalid", nil)
+			testRequest = testRequest.WithContext(middleware.SetContextValueForTest(testRequest.Context(), "triggerID", "triggerID-0000000000001"))
+			testRequest = testRequest.WithContext(middleware.SetContextValueForTest(testRequest.Context(), "metricSourceProvider", sourceProvider))
+			testRequest = testRequest.WithContext(middleware.SetContextValueForTest(testRequest.Context(), "target", "t1"))
+			testRequest = testRequest.WithContext(middleware.SetContextValueForTest(testRequest.Context(), "from", "-1hour"))
+			testRequest = testRequest.WithContext(middleware.SetContextValueForTest(testRequest.Context(), "to", "now"))
+
+			renderTrigger(responseWriter, testRequest)
+
+			response := responseWriter.Result()
+			defer response.Body.Close()
+
+			contentBytes, _ := io.ReadAll(response.Body)
+			So(string(contentBytes), ShouldContainSubstring, "invalid palette color")
+			So(response.StatusCode, ShouldEqual, http.StatusBadRequest)
+		})
+
 		Convey("with the wrong timezone parameter", func() {
 			mockDb.EXPECT().GetTrigger("triggerID-0000000000001").Return(moira.Trigger{
 				ID:            "triggerID-0000000000001",

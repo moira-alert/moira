@@ -4,6 +4,8 @@ import (
 	"github.com/golang/freetype/truetype"
 	"github.com/moira-alert/go-chart"
 	"github.com/moira-alert/go-chart/drawing"
+
+	"github.com/moira-alert/moira/plotting/themes/palette"
 )
 
 // PlotTheme implements moira.PlotTheme interface.
@@ -15,17 +17,28 @@ type PlotTheme struct {
 	curveColors       []string
 }
 
-// NewTheme returns dark theme.
-func NewTheme(themeFont *truetype.Font) (*PlotTheme, error) {
+// NewTheme returns dark theme using the default curve palette or the provided one.
+func NewTheme(themeFont *truetype.Font, curveColors ...string) (*PlotTheme, error) {
+	return NewThemeWithPalette(themeFont, curveColors)
+}
+
+// NewThemeWithPalette returns dark theme with a custom curve palette.
+func NewThemeWithPalette(themeFont *truetype.Font, curveColors []string) (*PlotTheme, error) {
+	normalizedColors, err := palette.Normalize(curveColors)
+	if err != nil {
+		return nil, err
+	}
+
+	if len(normalizedColors) == 0 {
+		normalizedColors = append([]string(nil), palette.Default...)
+	}
+
 	return &PlotTheme{
 		font:              themeFont,
 		fontSizePrimary:   10, //nolint
 		fontSizeSecondary: 8,  //nolint
 		bgColor:           `1f1d1d`,
-		curveColors: []string{
-			`89da59`, `90afc5`, `375e97`, `ffbb00`, `5bc8ac`, `4cb5f5`, `6ab187`, `ec96a4`,
-			`f0810f`, `f9a603`, `a1be95`, `e2dfa2`, `ebdf00`, `5b7065`, `eb8a3e`, `217ca3`,
-		},
+		curveColors:       normalizedColors,
 	}, nil
 }
 
@@ -123,12 +136,7 @@ func (theme *PlotTheme) GetAnnotationStyle(thresholdType string) chart.Style {
 
 // GetSerieStyles returns curve and single point styles.
 func (theme *PlotTheme) GetSerieStyles(curveInd int) (chart.Style, chart.Style) {
-	var curveColor drawing.Color
-	if curveInd >= len(theme.curveColors)-1 {
-		curveColor = drawing.ColorFromHex(theme.curveColors[0])
-	} else {
-		curveColor = drawing.ColorFromHex(theme.curveColors[curveInd])
-	}
+	curveColor := drawing.ColorFromHex(theme.curveColors[curveInd%len(theme.curveColors)])
 
 	curveWidth := float64(1)
 	curveStyle := chart.Style{
