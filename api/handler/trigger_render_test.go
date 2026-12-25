@@ -12,6 +12,7 @@ import (
 	mock_metric_source "github.com/moira-alert/moira/mock/metric_source"
 	mock_moira_alert "github.com/moira-alert/moira/mock/moira-alert"
 	. "github.com/smartystreets/goconvey/convey"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 )
 
@@ -141,4 +142,35 @@ func TestRenderTrigger(t *testing.T) {
 			So(response.StatusCode, ShouldEqual, http.StatusBadRequest)
 		})
 	})
+}
+
+func TestRenderTriggerInvalidPalette(t *testing.T) {
+	mockCtrl := gomock.NewController(t)
+	defer mockCtrl.Finish()
+
+	localSource := mock_metric_source.NewMockMetricSource(mockCtrl)
+	remoteSource := mock_metric_source.NewMockMetricSource(mockCtrl)
+	sourceProvider := metricSource.CreateTestMetricSourceProvider(localSource, remoteSource, nil)
+
+	testRequest := httptest.NewRequest(
+		http.MethodGet,
+		"/trigger/triggerID-0000000000001/render?palette=ff0000,invalid",
+		nil,
+	)
+	testRequest = testRequest.WithContext(middleware.SetContextValueForTest(testRequest.Context(), "triggerID", "triggerID-0000000000001"))
+	testRequest = testRequest.WithContext(middleware.SetContextValueForTest(testRequest.Context(), "metricSourceProvider", sourceProvider))
+	testRequest = testRequest.WithContext(middleware.SetContextValueForTest(testRequest.Context(), "target", "t1"))
+	testRequest = testRequest.WithContext(middleware.SetContextValueForTest(testRequest.Context(), "from", "-1hour"))
+	testRequest = testRequest.WithContext(middleware.SetContextValueForTest(testRequest.Context(), "to", "now"))
+
+	responseWriter := httptest.NewRecorder()
+	renderTrigger(responseWriter, testRequest)
+
+	response := responseWriter.Result()
+	defer response.Body.Close()
+
+	contentBytes, err := io.ReadAll(response.Body)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusBadRequest, response.StatusCode)
+	require.Contains(t, string(contentBytes), "invalid palette color")
 }

@@ -55,6 +55,11 @@ notifier:
   front_uri: http://localhost
   timezone: UTC
   date_time_format: "15:04 02.01.2006"
+# Optional plot curve colors override. Theme default palette is used when empty.
+# plotting:
+#   palette:
+#     - "#89da59"
+#     - "#90afc5"
 notification_history:
   ttl: 48h
 notification:

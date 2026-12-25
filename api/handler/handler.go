@@ -60,6 +60,7 @@ func NewHandler(
 	router.Use(moiramiddle.LimitsContext(apiConfig.Limits))
 	router.Use(moiramiddle.SelfStateChecksContext(checksConfig))
 	router.Use(moiramiddle.MetricSourceProvider(metricSourceProvider))
+	router.Use(moiramiddle.PlottingPaletteContext(apiConfig.PlottingPalette))
 
 	router.NotFound(notFoundHandler)
 	router.MethodNotAllowed(methodNotAllowedHandler)

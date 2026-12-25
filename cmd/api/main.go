@@ -65,10 +65,17 @@ func main() {
 		os.Exit(1)
 	}
 
+	plottingPalette, err := applicationConfig.Plotting.GetPalette()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Can not configure plotting palette: %s\n", err.Error())
+		os.Exit(1)
+	}
+
 	apiConfig := applicationConfig.API.getSettings(
 		applicationConfig.ClustersMetricTTL(),
 		applicationConfig.Web.getFeatureFlags(applicationConfig.HolidayCalendar.Enabled),
 		&applicationConfig.Web,
+		plottingPalette,
 	)
 
 	logger, err := logging.ConfigureLog(applicationConfig.Logger.LogFile, applicationConfig.Logger.LogLevel, serviceName, applicationConfig.Logger.LogPrettyFormat)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/moira-alert/moira"
 	"github.com/moira-alert/moira/api/middleware"
+	"github.com/moira-alert/moira/plotting/themes/palette"
 )
 
 // ErrSubscriptionContainsTeamAndUser used when user try to save subscription team and user attributes specified.
@@ -63,7 +64,21 @@ func (subscription *Subscription) Bind(request *http.Request) error {
 	if len(subscription.Contacts) == 0 {
 		return fmt.Errorf("subscription must have contacts")
 	}
+	if err := normalizePlottingPalette(&subscription.Plotting); err != nil {
+		return err
+	}
 	return subscription.checkContacts(request)
+}
+
+func normalizePlottingPalette(plotting *moira.PlottingData) error {
+	normalized, err := palette.Normalize(plotting.Palette)
+	if err != nil {
+		return fmt.Errorf("invalid plotting palette: %w", err)
+	}
+
+	plotting.Palette = normalized
+
+	return nil
 }
 
 func (subscription *Subscription) checkContacts(request *http.Request) error {

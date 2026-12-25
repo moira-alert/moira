@@ -22,6 +22,7 @@ type config struct {
 	ImageStores         cmd.ImageStoreConfig          `yaml:"image_store"`
 	NotificationHistory cmd.NotificationHistoryConfig `yaml:"notification_history"`
 	Notification        cmd.NotificationConfig        `yaml:"notification"`
+	Plotting            cmd.PlottingConfig            `yaml:"plotting,omitempty"`
 }
 
 type entityLogConfig struct {
@@ -166,7 +167,7 @@ func getDefault() config {
 	}
 }
 
-func (config *notifierConfig) getSettings(logger moira.Logger) notifier.Config {
+func (config *notifierConfig) getSettings(logger moira.Logger, plottingPalette []string) notifier.Config {
 	location, err := time.LoadLocation(config.Timezone)
 	if err != nil {
 		logger.Warning().
@@ -241,6 +242,7 @@ func (config *notifierConfig) getSettings(logger moira.Logger) notifier.Config {
 		LogContactsToLevel:            contacts,
 		LogSubscriptionsToLevel:       subscriptions,
 		CheckNotifierStateTimeout:     to.Duration(config.CheckNotifierStateTimeout),
+		PlottingPalette:               plottingPalette,
 	}
 }
 

@@ -263,8 +263,9 @@ type SubscriptionData struct {
 
 // PlottingData represents plotting settings.
 type PlottingData struct {
-	Enabled bool   `json:"enabled" binding:"required" example:"true"`
-	Theme   string `json:"theme" binding:"required" example:"dark"`
+	Enabled bool     `json:"enabled" binding:"required" example:"true"`
+	Theme   string   `json:"theme" binding:"required" example:"dark"`
+	Palette []string `json:"palette,omitempty" example:"89da59,90afc5"`
 }
 
 // ScheduleData represents subscription schedule.

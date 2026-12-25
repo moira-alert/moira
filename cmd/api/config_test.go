@@ -125,7 +125,15 @@ func Test_apiConfig_getSettings(t *testing.T) {
 			},
 		}
 
-		result := apiConf.getSettings(metricTTLs, api.FeatureFlags{IsReadonlyEnabled: true}, webConfig)
+		plottingPalette := []string{"ff0000", "00ff00"}
+		expectedResult.PlottingPalette = plottingPalette
+
+		result := apiConf.getSettings(
+			metricTTLs,
+			api.FeatureFlags{IsReadonlyEnabled: true},
+			webConfig,
+			plottingPalette,
+		)
 		require.Equal(t, expectedResult, result)
 	})
 }

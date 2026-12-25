@@ -31,9 +31,14 @@ type Plot struct {
 	height   int
 }
 
-// GetPlotTemplate returns plot template.
+// GetPlotTemplate returns plot template using the theme default curve palette.
 func GetPlotTemplate(theme string, location *time.Location) (*Plot, error) {
-	plotTheme, err := getPlotTheme(theme)
+	return GetPlotTemplateWithPalette(theme, nil, location)
+}
+
+// GetPlotTemplateWithPalette returns plot template with an optional custom curve palette.
+func GetPlotTemplateWithPalette(theme string, curveColors []string, location *time.Location) (*Plot, error) {
+	plotTheme, err := getPlotTheme(theme, curveColors)
 	if err != nil {
 		return nil, err
 	}
