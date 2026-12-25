@@ -75,8 +75,8 @@ func main() {
 		applicationConfig.ClustersMetricTTL(),
 		applicationConfig.Web.getFeatureFlags(applicationConfig.HolidayCalendar.Enabled),
 		&applicationConfig.Web,
+		plottingPalette,
 	)
-	apiConfig.PlottingPalette = plottingPalette
 
 	logger, err := logging.ConfigureLog(applicationConfig.Logger.LogFile, applicationConfig.Logger.LogLevel, serviceName, applicationConfig.Logger.LogPrettyFormat)
 	if err != nil {

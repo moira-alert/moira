@@ -17,20 +17,16 @@ type PlotTheme struct {
 	curveColors       []string
 }
 
-// NewTheme returns light theme using the default curve palette or the provided one.
-func NewTheme(themeFont *truetype.Font, curveColors ...string) (*PlotTheme, error) {
-	return NewThemeWithPalette(themeFont, curveColors)
+// NewTheme returns light theme using the default curve palette.
+func NewTheme(themeFont *truetype.Font) (*PlotTheme, error) {
+	return NewThemeWithPalette(themeFont, nil)
 }
 
 // NewThemeWithPalette returns light theme with a custom curve palette.
 func NewThemeWithPalette(themeFont *truetype.Font, curveColors []string) (*PlotTheme, error) {
-	normalizedColors, err := palette.Normalize(curveColors)
+	normalizedColors, err := palette.Resolve(curveColors)
 	if err != nil {
 		return nil, err
-	}
-
-	if len(normalizedColors) == 0 {
-		normalizedColors = append([]string(nil), palette.Default...)
 	}
 
 	return &PlotTheme{

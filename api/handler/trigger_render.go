@@ -39,16 +39,22 @@ import (
 //	@failure	500			{object}	api.ErrorResponse	"Internal server error"
 //	@router		/trigger/{triggerID}/render [get]
 func renderTrigger(writer http.ResponseWriter, request *http.Request) {
-	sourceProvider, targetName, from, to, triggerID, fetchRealtimeData, err := getEvaluationParameters(request)
+	params, err := getEvaluationParameters(request)
 	if err != nil {
 		render.Render(writer, request, api.ErrorInvalidRequest(err)) //nolint
 		return
 	}
 
-	metricsData, trigger, err := evaluateTargetMetrics(sourceProvider, from, to, triggerID, fetchRealtimeData)
+	metricsData, trigger, err := evaluateTargetMetrics(
+		params.sourceProvider,
+		params.from,
+		params.to,
+		params.triggerID,
+		params.fetchRealtimeData,
+	)
 	if err != nil {
 		if trigger == nil {
-			render.Render(writer, request, api.ErrorNotFound(fmt.Sprintf("trigger with ID = '%s' does not exists", triggerID))) //nolint
+			render.Render(writer, request, api.ErrorNotFound(fmt.Sprintf("trigger with ID = '%s' does not exists", params.triggerID))) //nolint
 		} else {
 			render.Render(writer, request, api.ErrorInternalServer(err)) //nolint
 		}
@@ -56,12 +62,12 @@ func renderTrigger(writer http.ResponseWriter, request *http.Request) {
 		return
 	}
 
-	targetMetrics, ok := metricsData[targetName]
+	targetMetrics, ok := metricsData[params.targetName]
 	if !ok {
-		render.Render(writer, request, api.ErrorNotFound(fmt.Sprintf("Cannot find target %s", targetName))) //nolint
+		render.Render(writer, request, api.ErrorNotFound(fmt.Sprintf("Cannot find target %s", params.targetName))) //nolint
 	}
 
-	renderable, err := buildRenderable(request, trigger, targetMetrics, targetName)
+	renderable, err := buildRenderable(request, trigger, targetMetrics, params.targetName, params.curveColors)
 	if err != nil {
 		var noPointsToRender plotting.ErrNoPointsToRender
 
@@ -83,46 +89,60 @@ func renderTrigger(writer http.ResponseWriter, request *http.Request) {
 	}
 }
 
-func getEvaluationParameters(request *http.Request) (sourceProvider *metricSource.SourceProvider, targetName string, from int64, to int64, triggerID string, fetchRealtimeData bool, err error) {
-	sourceProvider = middleware.GetTriggerTargetsSourceProvider(request)
-	targetName = middleware.GetTargetName(request)
-	triggerID = middleware.GetTriggerID(request)
+type evaluationParameters struct {
+	sourceProvider    *metricSource.SourceProvider
+	targetName        string
+	from              int64
+	to                int64
+	triggerID         string
+	fetchRealtimeData bool
+	curveColors       []string
+}
+
+func getEvaluationParameters(request *http.Request) (evaluationParameters, error) {
 	fromStr := middleware.GetFromStr(request)
 	toStr := middleware.GetToStr(request)
-	from = date.DateParamToEpoch(fromStr, "UTC", 0, time.UTC)
+	params := evaluationParameters{
+		sourceProvider: middleware.GetTriggerTargetsSourceProvider(request),
+		targetName:     middleware.GetTargetName(request),
+		triggerID:      middleware.GetTriggerID(request),
+		from:           date.DateParamToEpoch(fromStr, "UTC", 0, time.UTC),
+		curveColors:    middleware.GetPlottingPalette(request),
+	}
 
 	urlValues, err := url.ParseQuery(request.URL.RawQuery)
 	if err != nil {
-		return sourceProvider, "", 0, 0, "", false, fmt.Errorf("failed to parse query string: %w", err)
+		return evaluationParameters{}, fmt.Errorf("failed to parse query string: %w", err)
 	}
 
 	if paletteParam := urlValues.Get("palette"); paletteParam != "" {
-		if _, err = plotting.ParsePalette(paletteParam); err != nil {
-			return sourceProvider, "", 0, 0, "", false, fmt.Errorf("invalid palette param: %w", err)
+		params.curveColors, err = plotting.ParsePalette(paletteParam)
+		if err != nil {
+			return evaluationParameters{}, fmt.Errorf("invalid palette param: %w", err)
 		}
 	}
 
-	if from == 0 {
-		return sourceProvider, "", 0, 0, "", false, fmt.Errorf("can not parse from: %s", fromStr)
+	if params.from == 0 {
+		return evaluationParameters{}, fmt.Errorf("can not parse from: %s", fromStr)
 	}
-	from -= from % 60 //nolint
+	params.from -= params.from % 60 //nolint
 
-	to = date.DateParamToEpoch(toStr, "UTC", 0, time.UTC)
-	if to == 0 {
-		return sourceProvider, "", 0, 0, "", false, fmt.Errorf("can not parse to: %s", fromStr)
+	params.to = date.DateParamToEpoch(toStr, "UTC", 0, time.UTC)
+	if params.to == 0 {
+		return evaluationParameters{}, fmt.Errorf("can not parse to: %s", fromStr)
 	}
 
 	realtime := urlValues.Get("realtime")
 	if realtime == "" {
-		return sourceProvider, targetName, from, to, triggerID, fetchRealtimeData, err
+		return params, nil
 	}
 
-	fetchRealtimeData, err = strconv.ParseBool(realtime)
+	params.fetchRealtimeData, err = strconv.ParseBool(realtime)
 	if err != nil {
-		return sourceProvider, "", 0, 0, "", false, fmt.Errorf("invalid realtime param: %s", err.Error())
+		return evaluationParameters{}, fmt.Errorf("invalid realtime param: %s", err.Error())
 	}
 
-	return sourceProvider, targetName, from, to, triggerID, fetchRealtimeData, err
+	return params, nil
 }
 
 func evaluateTargetMetrics(metricSourceProvider *metricSource.SourceProvider, from, to int64, triggerID string, fetchRealtimeData bool) (map[string][]metricSource.MetricData, *moira.Trigger, error) {
@@ -134,7 +154,13 @@ func evaluateTargetMetrics(metricSourceProvider *metricSource.SourceProvider, fr
 	return tts, trigger, err
 }
 
-func buildRenderable(request *http.Request, trigger *moira.Trigger, metricsData []metricSource.MetricData, targetName string) (*chart.Chart, error) {
+func buildRenderable(
+	request *http.Request,
+	trigger *moira.Trigger,
+	metricsData []metricSource.MetricData,
+	targetName string,
+	curveColors []string,
+) (*chart.Chart, error) {
 	urlValues, err := url.ParseQuery(request.URL.RawQuery)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse query string: %w", err)
@@ -148,14 +174,6 @@ func buildRenderable(request *http.Request, trigger *moira.Trigger, metricsData 
 	}
 
 	plotTheme := urlValues.Get("theme")
-	curveColors := middleware.GetPlottingPalette(request)
-
-	if paletteParam := urlValues.Get("palette"); paletteParam != "" {
-		curveColors, err = plotting.ParsePalette(paletteParam)
-		if err != nil {
-			return nil, fmt.Errorf("can not parse plot palette %s", err.Error())
-		}
-	}
 
 	plotTemplate, err := plotting.GetPlotTemplateWithPalette(plotTheme, curveColors, location)
 	if err != nil {

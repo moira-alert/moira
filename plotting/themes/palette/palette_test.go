@@ -20,6 +20,13 @@ func TestNormalize(t *testing.T) {
 		assert.Equal(t, []string{"FF0000", "00ff00", "abc", "123456"}, result)
 	})
 
+	t.Run("default palette returns a copy", func(t *testing.T) {
+		first := DefaultPalette()
+		first[0] = "000000"
+
+		require.Equal(t, "89da59", DefaultPalette()[0])
+	})
+
 	t.Run("returns error for invalid colors", func(t *testing.T) {
 		invalidPalettes := [][]string{
 			{"red"},

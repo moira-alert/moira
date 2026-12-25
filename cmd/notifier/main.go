@@ -108,8 +108,7 @@ func main() {
 	// Initialize the image store
 	imageStoreMap := cmd.InitImageStores(config.ImageStores, logger)
 
-	notifierConfig := config.Notifier.getSettings(logger)
-	notifierConfig.PlottingPalette = plottingPalette
+	notifierConfig := config.Notifier.getSettings(logger, plottingPalette)
 
 	systemClock := clock.NewSystemClock()
 	schedulerConfig := notifier.SchedulerConfig{

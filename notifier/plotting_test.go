@@ -15,6 +15,7 @@ import (
 	mockMetricSource "github.com/moira-alert/moira/mock/metric_source"
 	"github.com/moira-alert/moira/plotting"
 	. "github.com/smartystreets/goconvey/convey"
+	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
 )
 
@@ -266,6 +267,41 @@ func TestFetchAvailableSeries(t *testing.T) {
 			So(err, ShouldNotBeNil)
 		})
 	})
+}
+
+func TestResolvePlottingPalette(t *testing.T) {
+	tests := []struct {
+		name                string
+		subscriptionPalette []string
+		instancePalette     []string
+		expected            []string
+	}{
+		{
+			name:                "subscription palette overrides instance config",
+			subscriptionPalette: []string{"ff0000"},
+			instancePalette:     []string{"00ff00"},
+			expected:            []string{"ff0000"},
+		},
+		{
+			name:            "empty subscription palette falls back to global palette",
+			instancePalette: []string{"00ff00"},
+			expected:        []string{"00ff00"},
+		},
+		{
+			name:     "empty palettes fall back to theme default",
+			expected: nil,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			require.Equal(
+				t,
+				test.expected,
+				resolvePlottingPalette(test.subscriptionPalette, test.instancePalette),
+			)
+		})
+	}
 }
 
 func TestBuildTriggerPlots(t *testing.T) {

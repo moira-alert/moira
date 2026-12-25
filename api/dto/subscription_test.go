@@ -60,6 +60,78 @@ func TestSubscriptionMuteOnHolidaysMapping(t *testing.T) {
 	}
 }
 
+func TestSubscriptionPlottingPaletteMapping(t *testing.T) {
+	t.Run("older client omits palette", func(t *testing.T) {
+		var request Subscription
+		body := `{"plotting":{"enabled":true,"theme":"light"}}`
+
+		require.NoError(t, json.Unmarshal([]byte(body), &request))
+		subscription := moira.SubscriptionData(request)
+		require.Nil(t, subscription.Plotting.Palette)
+
+		// Subscription storage uses the JSON representation of SubscriptionData.
+		stored, err := json.Marshal(subscription)
+		require.NoError(t, err)
+
+		var loaded moira.SubscriptionData
+
+		require.NoError(t, json.Unmarshal(stored, &loaded))
+		require.Nil(t, loaded.Plotting.Palette)
+
+		encoded, err := json.Marshal(Subscription(loaded))
+		require.NoError(t, err)
+
+		var fields map[string]json.RawMessage
+
+		require.NoError(t, json.Unmarshal(encoded, &fields))
+
+		var plottingFields map[string]json.RawMessage
+
+		require.NoError(t, json.Unmarshal(fields["plotting"], &plottingFields))
+		require.NotContains(t, plottingFields, "palette")
+	})
+
+	t.Run("valid palette round-trips", func(t *testing.T) {
+		var request Subscription
+		body := `{"plotting":{"enabled":true,"theme":"light","palette":["#89da59","90afc5"]}}`
+
+		require.NoError(t, json.Unmarshal([]byte(body), &request))
+		subscription := moira.SubscriptionData(request)
+		require.Equal(t, []string{"#89da59", "90afc5"}, subscription.Plotting.Palette)
+
+		// Subscription storage uses the JSON representation of SubscriptionData.
+		stored, err := json.Marshal(subscription)
+		require.NoError(t, err)
+
+		var loaded moira.SubscriptionData
+
+		require.NoError(t, json.Unmarshal(stored, &loaded))
+		require.Equal(t, []string{"#89da59", "90afc5"}, loaded.Plotting.Palette)
+
+		encoded, err := json.Marshal(Subscription(loaded))
+		require.NoError(t, err)
+
+		var fields map[string]json.RawMessage
+
+		require.NoError(t, json.Unmarshal(encoded, &fields))
+
+		var plottingFields map[string]json.RawMessage
+
+		require.NoError(t, json.Unmarshal(fields["plotting"], &plottingFields))
+		require.JSONEq(t, `["#89da59","90afc5"]`, string(plottingFields["palette"]))
+	})
+
+	t.Run("invalid palette rejected by bind", func(t *testing.T) {
+		var subscription Subscription
+
+		body := `{"tags":["tag"],"contacts":["contact"],"plotting":{"enabled":true,"theme":"light","palette":["red"]}}`
+		require.NoError(t, json.Unmarshal([]byte(body), &subscription))
+
+		err := subscription.Bind(httptest.NewRequest(http.MethodPost, "/api/subscription", nil))
+		require.ErrorContains(t, err, "invalid plotting palette")
+	})
+}
+
 func TestNormalizePlottingPalette(t *testing.T) {
 	t.Run("empty palette stays empty", func(t *testing.T) {
 		plotting := moira.PlottingData{}

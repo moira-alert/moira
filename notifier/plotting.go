@@ -73,10 +73,7 @@ func (notifier *StandardNotifier) buildNotificationPackagePlots(pkg Notification
 		return nil, 0, nil
 	}
 
-	palette := pkg.Plotting.Palette
-	if len(palette) == 0 {
-		palette = notifier.config.PlottingPalette
-	}
+	palette := resolvePlottingPalette(pkg.Plotting.Palette, notifier.config.PlottingPalette)
 
 	plotTemplate, err := plotting.GetPlotTemplateWithPalette(
 		pkg.Plotting.Theme,
@@ -108,6 +105,20 @@ func (notifier *StandardNotifier) buildNotificationPackagePlots(pkg Notification
 	notifier.metrics.PlotsBuildDurationMs.Update(time.Since(buildPlotStartTime).Milliseconds())
 
 	return result, time.Since(startTime).Milliseconds(), err
+}
+
+// resolvePlottingPalette prefers subscription palette over instance palette.
+// A nil result means the theme default palette should be used.
+func resolvePlottingPalette(subscriptionPalette, instancePalette []string) []string {
+	if len(subscriptionPalette) > 0 {
+		return subscriptionPalette
+	}
+
+	if len(instancePalette) > 0 {
+		return instancePalette
+	}
+
+	return nil
 }
 
 // resolveMetricsWindow returns from, to parameters depending on trigger type.

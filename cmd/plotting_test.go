@@ -20,8 +20,8 @@ func TestPlottingConfigGetPalette(t *testing.T) {
 		assert.Equal(t, []string{"ff0000", "00ff00"}, palette)
 	})
 
-	t.Run("validates configured palette", func(t *testing.T) {
-		require.NoError(t, PlottingConfig{Palette: []string{"ff0000"}}.Validate())
-		require.Error(t, PlottingConfig{Palette: []string{"red"}}.Validate())
+	t.Run("rejects invalid configured palette", func(t *testing.T) {
+		_, err := PlottingConfig{Palette: []string{"red"}}.GetPalette()
+		require.Error(t, err)
 	})
 }

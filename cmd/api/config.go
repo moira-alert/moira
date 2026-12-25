@@ -24,7 +24,7 @@ type config struct {
 	Remotes             cmd.RemotesConfig             `yaml:",inline"`
 	NotificationHistory cmd.NotificationHistoryConfig `yaml:"notification_history"`
 	Checks              cmd.ChecksConfig              `yaml:"selfstate_checks"`
-	Plotting            cmd.PlottingConfig            `yaml:"plotting"`
+	Plotting            cmd.PlottingConfig            `yaml:"plotting,omitempty"`
 }
 
 func toCheckConfig(checksConfig cmd.ChecksConfig) *selfstate.ChecksConfig {
@@ -222,14 +222,16 @@ func (config *apiConfig) getSettings(
 	metricsTTL map[moira.ClusterKey]time.Duration,
 	flags api.FeatureFlags,
 	webConfig *webConfig,
+	plottingPalette []string,
 ) *api.Config {
 	return &api.Config{
-		EnableCORS:    config.EnableCORS,
-		Listen:        config.Listen,
-		MetricsTTL:    metricsTTL,
-		Flags:         flags,
-		Authorization: config.Authorization.toApiConfig(webConfig),
-		Limits:        config.Limits.ToLimits(),
+		EnableCORS:      config.EnableCORS,
+		Listen:          config.Listen,
+		MetricsTTL:      metricsTTL,
+		Flags:           flags,
+		Authorization:   config.Authorization.toApiConfig(webConfig),
+		Limits:          config.Limits.ToLimits(),
+		PlottingPalette: plottingPalette,
 	}
 }
 
